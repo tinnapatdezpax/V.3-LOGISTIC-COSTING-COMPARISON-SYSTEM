@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise Freight Costing & Carrier Management</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Sarabun & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { 
+            font-family: 'Sarabun', 'Inter', sans-serif; 
+            background-color: #f8fafc; 
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        .tab-active {
+            border-bottom: 3px solid #10b981;
+            color: #059669;
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center py-3 gap-3">
+                <div class="flex items-center gap-3 w-full md:w-auto justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="bg-emerald-500/20 p-2 rounded-xl border border-emerald-500/30">
+                            <i data-lucide="ship" class="w-6 h-6 text-emerald-400"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">FreightPro <span class="text-emerald-400">Costing</span></h1>
+                            <p class="text-[11px] text-slate-400">ระบบคำนวณค่าขนส่งระหว่างประเทศ & จัดการ Rate Card</p>
+                        </div>
+                    </div>
+                    <!-- Cloud Status Badge (Mobile) -->
+                    <span id="cloudStatusBadgeMobile" onclick="openCloudConfigModal()" class="cursor-pointer md:hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Syncing...
+                    </span>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="flex items-center gap-1 sm:gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+                    <button onclick="switchTab('calculator')" id="nav-calculator" class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white transition whitespace-nowrap">
+                        <i data-lucide="calculator" class="w-4 h-4"></i> คำนวณเปรียบเทียบราคา
+                    </button>
+                    <button onclick="switchTab('carriers')" id="nav-carriers" class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">
+                        <i data-lucide="building-2" class="w-4 h-4"></i> ข้อมูลบริษัทขนส่ง & Rate Card
+                    </button>
+                    <button onclick="switchTab('skus')" id="nav-skus" class="nav-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition whitespace-nowrap">
+                        <i data-lucide="package" class="w-4 h-4"></i> คลังประวัติ SKU สินค้า
+                    </button>
+                </nav>
+
+                <!-- Cloud Status & Backup Controls (Desktop) -->
+                <div class="hidden md:flex items-center gap-2">
+                    <button onclick="openCloudConfigModal()" id="cloudStatusBadge" title="คลิกเพื่อตั้งค่าการซิงก์ข้อมูลออนไลน์ หรือ สำรอง/นำเข้าไฟล์" class="text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1.5 transition">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> กำลังตรวจสอบระบบบันทึก...
+                    </button>
+                    <button onclick="openCloudConfigModal()" title="จัดการฐานข้อมูล / Export-Import" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ===================================================================== -->
+        <!-- TAB 1: CALCULATOR & COMPARISON (หน้าหลักสำหรับทีม Supply)               -->
+        <!-- ===================================================================== -->
+        <div id="tab-calculator" class="space-y-6">
+            
+            <!-- Step 1: เลือกเมืองต้นทาง & ขนส่งที่ต้องการเปรียบเทียบ -->
+            <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-slate-100">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Step 1</span>
+                        <h2 class="text-lg font-bold text-slate-800 mt-1.5">เลือกเมืองต้นทาง และ บริษัทขนส่งที่ต้องการเปรียบเทียบ</h2>
+                        <p class="text-xs text-slate-500">เลือกเมืองต้นทาง ระบบจะดึงบริษัทขนส่งและ Rate Card ทั้งหมดของเมืองนั้นมาให้เลือกเทียบทันที</p>
+                    </div>
+
+                    <!-- Filter by Origin City & Mode -->
+                    <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                        <div class="flex-1 sm:flex-none">
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">📍 เลือกเมืองต้นทาง (Origin City)</label>
+                            <select id="originFilterSelect" onchange="handleOriginFilterChange()" class="w-full sm:w-52 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-slate-50 text-slate-800 focus:outline-none focus:border-emerald-500">
+                                <option value="ALL">🌐 แสดงทุกเมืองต้นทาง</option>
+                            </select>
+                        </div>
+                        <div class="flex-1 sm:flex-none">
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">🚢 รูปแบบการขนส่ง (Mode)</label>
+                            <select id="modeFilterSelect" onchange="renderSelectableRateCards(); calculateAll();" class="w-full sm:w-44 border border-slate-300 rounded-xl px-3 py-2 text-sm font-semibold bg-slate-50 text-slate-800 focus:outline-none focus:border-emerald-500">
+                                <option value="ALL">ทุกช่องทาง (รถ/เรือ & เครื่องบิน)</option>
+                                <option value="SEA_LAND">🚢/🚚 ทางรถ / ทางเรือ (LCL)</option>
+                                <option value="AIR">✈️ ทางเครื่องบิน (Air Freight)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- แถบอัตราแลกเปลี่ยนสกุลเงินโลกแบบเรียลไทม์ (Exchange Rate Bar) -->
+                <div class="mt-4 p-3.5 bg-gradient-to-r from-slate-50 to-amber-50/40 rounded-xl border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-amber-100 text-amber-800 p-1.5 rounded-lg text-xs font-bold">💱 อัตราแลกเปลี่ยน</span>
+                        <div>
+                            <div class="text-xs font-bold text-slate-700">แปลงสกุลเงินต่างประเทศเป็นเงินบาท (THB) อัตโนมัติ</div>
+                            <div id="fxLastUpdatedText" class="text-[11px] text-slate-500">สามารถแก้ไขตัวเลขเรทเอง หรือกดอัปเดตเรทตลาดโลกเรียลไทม์</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                        <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
+                            <span class="font-bold text-red-600">1 CNY =</span>
+                            <input type="number" step="0.0001" min="0" id="fxCnyToThb" value="4.85" oninput="updateExchangeRatesManual()" class="w-16 text-right font-bold text-slate-800 focus:outline-none">
+                            <span class="text-slate-500">฿</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs">
+                            <span class="font-bold text-blue-600">1 USD =</span>
+                            <input type="number" step="0.0001" min="0" id="fxUsdToThb" value="34.50" oninput="updateExchangeRatesManual()" class="w-16 text-right font-bold text-slate-800 focus:outline-none">
+                            <span class="text-slate-500">฿</span>
+                        </div>
+                        <button type="button" onclick="fetchLiveExchangeRates(true)" id="btnFetchFx" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> อัปเดตเรทโลก
+                        </button>
+                    </div>
+                </div>
+
+                <!-- รายการ Rate Card ที่ตรงกับเงื่อนไข (ให้ติ๊กเลือกเทียบ) -->
+                <div class="mt-4">
+                    <div class="flex justify-between items-center mb-2.5">
+                        <span class="text-xs font-semibold text-slate-600">เลือก Rate Card ที่ต้องการนำมาเปรียบเทียบ (<span id="selectedCountText" class="text-emerald-600 font-bold">0</span> รายการที่เลือก):</span>
+                        <div class="flex gap-2">
+                            <button onclick="selectAllVisibleRates(true)" class="text-xs text-emerald-600 hover:underline font-medium">เลือกทั้งหมด</button>
+                            <span class="text-slate-300">|</span>
+                            <button onclick="selectAllVisibleRates(false)" class="text-xs text-slate-500 hover:underline">ล้างการเลือก</button>
+                        </div>
+                    </div>
+                    
+                    <div id="selectableRatesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-1">
+                        <!-- Dynamic Checkable Rate Cards -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: กรอกรายการสินค้า (Shipment Items) -->
+            <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">Step 2</span>
+                        <h2 class="text-lg font-bold text-slate-800 mt-1.5">รายการสินค้าที่จะจัดส่ง (Shipment Items)</h2>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <button onclick="openSkuModal()" class="flex-1 sm:flex-none bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                            <i data-lucide="folder-open" class="w-4 h-4 text-blue-600"></i> ดึงจากคลัง SKU
+                        </button>
+                        <button onclick="addItemRow()" class="flex-1 sm:flex-none bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition shadow-sm flex items-center justify-center gap-1.5">
+                            <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มรายการสินค้า
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs">
+                                <th class="p-3 min-w-[180px]">ชื่อสินค้า / SKU</th>
+                                <th class="p-3 w-20 text-right">กว้าง (cm)</th>
+                                <th class="p-3 w-20 text-right">ยาว (cm)</th>
+                                <th class="p-3 w-20 text-right">สูง (cm)</th>
+                                <th class="p-3 w-24 text-right">นน./กล่อง (kg)</th>
+                                <th class="p-3 w-24 text-right">จำนวน (กล่อง)</th>
+                                <th class="p-3 text-right">รวม CBM</th>
+                                <th class="p-3 text-right">รวม นน.จริง (kg)</th>
+                                <th class="p-3 text-center w-24">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemTableBody" class="divide-y divide-slate-100">
+                            <!-- Dynamic Items -->
+                        </tbody>
+                        <tfoot class="bg-slate-50 font-bold text-slate-800 border-t-2 border-slate-200 text-xs sm:text-sm">
+                            <tr>
+                                <td colspan="5" class="p-3 text-right">รวมทั้งหมด (Total Shipment):</td>
+                                <td class="p-3 text-right text-slate-900" id="totalQty">0</td>
+                                <td class="p-3 text-right text-blue-600 font-mono" id="totalCBM">0.0000</td>
+                                <td class="p-3 text-right text-emerald-600 font-mono" id="totalWeight">0.00</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Step 3: ผลลัพธ์การเปรียบเทียบราคา -->
+            <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md">Step 3</span>
+                        <h2 class="text-lg font-bold text-slate-800 mt-1.5">ผลการเปรียบเทียบค่าขนส่ง (เรียงจากถูกสุดไปแพงสุด)</h2>
+                    </div>
+                    <div class="text-xs text-slate-500 bg-slate-100 px-3 py-1.5 rounded-lg">
+                        💡 <strong>รถ/เรือ:</strong> เทียบ CBM vs นน.จริง | <strong>เครื่องบิน:</strong> เทียบ นน.ปริมาตร (Vol. Weight) vs นน.จริง
+                    </div>
+                </div>
+
+                <div id="comparisonCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Dynamic Result Cards -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 2: CARRIER DIRECTORY & TIERED RATE CARDS (จัดการข้อมูลขนส่ง)       -->
+        <!-- ===================================================================== -->
+        <div id="tab-carriers" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">🏢 คลังข้อมูลบริษัทขนส่ง (Carrier Directory & Rate Cards)</h2>
+                    <p class="text-xs text-slate-500 mt-1">บันทึกข้อมูลติดต่อ เมืองต้นทาง และสร้าง Rate Card แบบเรทปกติหรือขั้นบันได (Tiered Pricing) เก็บไว้ให้ทีมใช้งาน</p>
+                </div>
+                <button onclick="openCarrierModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm flex items-center gap-2 whitespace-nowrap">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i> เพิ่มบริษัทขนส่งใหม่
+                </button>
+            </div>
+
+            <!-- Carrier Cards Grid -->
+            <div id="carrierDirectoryGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Dynamic Carrier Cards -->
+            </div>
+        </div>
+
+        <!-- ===================================================================== -->
+        <!-- TAB 3: SKU & SHIPMENT HISTORY (คลังประวัติ SKU สินค้า)                  -->
+        <!-- ===================================================================== -->
+        <div id="tab-skus" class="hidden space-y-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800">📦 คลังข้อมูลขนาดสินค้า (Saved SKU Master)</h2>
+                    <p class="text-xs text-slate-500 mt-1">บันทึกขนาด กว้าง x ยาว x สูง และน้ำหนักของสินค้าแต่ละ SKU เพื่อดึงไปคำนวณได้ทันทีไม่ต้องวัดใหม่</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="saveAllCurrentItemsToSku()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm flex items-center gap-2">
+                        <i data-lucide="save" class="w-4 h-4"></i> บันทึกรายการในหน้าคำนวณลงคลัง
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 text-xs">
+                                <th class="p-3.5">ชื่อสินค้า / รหัส SKU</th>
+                                <th class="p-3.5 text-right">กว้าง (cm)</th>
+                                <th class="p-3.5 text-right">ยาว (cm)</th>
+                                <th class="p-3.5 text-right">สูง (cm)</th>
+                                <th class="p-3.5 text-right">ปริมาตร/กล่อง (CBM)</th>
+                                <th class="p-3.5 text-right">น้ำหนัก/กล่อง (kg)</th>
+                                <th class="p-3.5 text-center">นำไปใช้ / ลบ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="skuMasterTableBody" class="divide-y divide-slate-100">
+                            <!-- Dynamic SKU Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: เพิ่ม / แก้ไข ข้อมูลบริษัทขนส่ง (Carrier Profile)               -->
+    <!-- ===================================================================== -->
+    <div id="carrierModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
+                <h3 id="carrierModalTitle" class="text-lg font-bold text-slate-800">เพิ่มข้อมูลบริษัทขนส่ง</h3>
+                <button onclick="closeModal('carrierModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <form id="carrierForm" onsubmit="saveCarrierProfile(event)" class="p-5 space-y-4">
+                <input type="hidden" id="editCarrierId">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อบริษัทขนส่ง <span class="text-red-500">*</span></label>
+                        <input type="text" id="cName" required placeholder="เช่น VCAN Logistics, DHL Express" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">เบอร์โทรศัพท์ติดต่อ</label>
+                        <input type="text" id="cPhone" placeholder="เช่น 02-123-4567, คุณเอ 081-xxx-xxxx" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">เว็บไซต์ / ลิงก์ติดต่อ (URL / Line)</label>
+                        <input type="text" id="cWebsite" placeholder="https://... หรือ @lineid" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">รูปแบบการเข้ารับ-จัดส่ง</label>
+                        <select id="cServiceType" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-500">
+                            <option value="Both">Both (รองรับทั้ง Pick-up และ Drop-off)</option>
+                            <option value="Pick-up">Pick-up Only (เข้ารับสินค้าถึงโรงงาน)</option>
+                            <option value="Drop-off">Drop-off Only (ต้องไปส่งที่โกดังต้นทาง)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- เมืองต้นทาง (เพิ่มได้มากกว่า 1 เมือง) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">เมืองต้นทางที่ให้บริการ (Origin Cities) <span class="text-red-500">*</span></label>
+                    <p class="text-[11px] text-slate-500 mb-2">พิมพ์ชื่อเมืองแล้วกด Enter หรือกดปุ่มเพิ่ม (สามารถใส่ได้หลายเมือง เช่น กวางโจว, เซินเจิ้น, อี้อู)</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="originCityInput" placeholder="พิมพ์ชื่อเมืองต้นทาง..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addOriginCityTag();}" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                        <button type="button" onclick="addOriginCityTag()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">เพิ่มเมือง</button>
+                    </div>
+                    <div id="originCitiesContainer" class="flex flex-wrap gap-2 mt-2.5 min-h-[32px] p-2 bg-slate-50 rounded-xl border border-slate-200">
+                        <!-- City Tags -->
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">บริการเสริมและหมายเหตุเพิ่มเติม (Free-form Services)</label>
+                    <textarea id="cExtraServices" rows="3" placeholder="เช่น รับตีลังไม้, เคลียร์ภาษีนำเข้า-ส่งออก (Door-to-Door), มีโกดังพักสินค้าฟรี 7 วัน, รับโอนเงินหยวน..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('carrierModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">ยกเลิก</button>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-xl text-sm font-semibold shadow-sm">บันทึกข้อมูลบริษัท</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: สร้าง / แก้ไข RATE CARD (รองรับทั้ง รถ/เรือ, เครื่องบิน, ขั้นบันได) -->
+    <!-- ===================================================================== -->
+    <div id="rateCardModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-xl border border-slate-200">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
+                <div>
+                    <h3 id="rateModalTitle" class="text-lg font-bold text-slate-800">ตั้งค่า Rate Card ราคาขนส่ง</h3>
+                    <p id="rateModalCarrierSubtitle" class="text-xs text-emerald-600 font-semibold"></p>
+                </div>
+                <button onclick="closeModal('rateCardModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <form id="rateCardForm" onsubmit="saveRateCard(event)" class="p-5 space-y-5">
+                <input type="hidden" id="rcCarrierId">
+                <input type="hidden" id="rcId">
+
+                <!-- ข้อมูลทั่วไปของ Rate Card -->
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อ Rate Card / เส้นทาง <span class="text-red-500">*</span></label>
+                        <input type="text" id="rcName" required placeholder="เช่น ทางรถด่วน (กวางโจว-กทม.) สินค้าทั่วไป" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ระยะเวลาจัดส่ง (วัน)</label>
+                        <input type="text" id="rcTransitDays" placeholder="เช่น 4-6 วัน" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">สกุลเงินหลักของเรทค่าระวาง</label>
+                        <select id="rcBaseCurrency" onchange="updateRateCurrencyLabels()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white text-emerald-700 focus:outline-none focus:border-emerald-500">
+                            <option value="THB">฿ บาท (THB)</option>
+                            <option value="CNY">¥ หยวน (CNY)</option>
+                            <option value="USD">$ ดอลลาร์ (USD)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- เลือกรูปแบบการขนส่ง (รถ/เรือ vs เครื่องบิน) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-2">1. ประเภทการขนส่งและสูตรคำนวณ (Transport Mode)</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="cursor-pointer border-2 rounded-xl p-3 flex items-start gap-3 transition has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50/40 border-slate-200">
+                            <input type="radio" name="rcMode" value="SEA_LAND" checked onchange="toggleRateModeUI()" class="mt-1">
+                            <div>
+                                <div class="font-bold text-sm text-slate-800">🚢/🚚 ทางรถ หรือ ทางเรือ (LCL)</div>
+                                <div class="text-xs text-slate-500 mt-0.5">คิดเทียบ 2 ขา: <strong>(CBM × เรท CBM)</strong> เทียบกับ <strong>(น้ำหนักจริง × เรท กก.)</strong> เลือกฝั่งที่แพงกว่า</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer border-2 rounded-xl p-3 flex items-start gap-3 transition has-[:checked]:border-sky-500 has-[:checked]:bg-sky-50/40 border-slate-200">
+                            <input type="radio" name="rcMode" value="AIR" onchange="toggleRateModeUI()" class="mt-1">
+                            <div>
+                                <div class="font-bold text-sm text-slate-800">✈️ ทางเครื่องบิน (Air Freight / Courier)</div>
+                                <div class="text-xs text-slate-500 mt-0.5">แปลงขนาดเป็น <strong>น้ำหนักเชิงปริมาตร (Vol. Weight)</strong> เทียบกับน้ำหนักจริง แล้วคูณเรท กก.</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ตัวหาร Air Freight (แสดงเฉพาะเมื่อเลือกเครื่องบิน) -->
+                <div id="airDivisorBox" class="hidden bg-sky-50 p-4 rounded-xl border border-sky-200">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-sky-900">ตัวหารน้ำหนักเชิงปริมาตร (Volumetric Divisor)</label>
+                            <p class="text-[11px] text-sky-700">สูตร: (กว้าง × ยาว × สูง cm) ÷ ตัวหาร = น้ำหนักปริมาตร (kg)</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select id="rcAirDivisorPreset" onchange="document.getElementById('rcAirDivisor').value = this.value" class="border border-sky-300 rounded-lg px-2.5 py-1.5 text-xs bg-white font-semibold text-sky-900">
+                                <option value="6000">6,000 (มาตรฐาน Air Cargo)</option>
+                                <option value="5000">5,000 (มาตรฐาน Courier / DHL / FedEx)</option>
+                                <option value="custom">กำหนดเอง...</option>
+                            </select>
+                            <input type="number" id="rcAirDivisor" value="6000" min="1" class="w-24 border border-sky-300 rounded-lg px-2.5 py-1.5 text-sm text-right font-bold bg-white">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- เลือกรูปแบบเรทราคา (Flat Rate vs Tiered Pricing) -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-2">2. โครงสร้างราคา (Pricing Structure)</label>
+                    <div class="flex gap-3">
+                        <label class="flex-1 cursor-pointer border rounded-xl p-2.5 flex items-center gap-2 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/40 border-slate-200">
+                            <input type="radio" name="rcPricingType" value="FLAT" checked onchange="togglePricingTypeUI()">
+                            <span class="text-sm font-semibold">เรทคงที่ (Flat Rate)</span>
+                        </label>
+                        <label class="flex-1 cursor-pointer border rounded-xl p-2.5 flex items-center gap-2 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50/40 border-slate-200">
+                            <input type="radio" name="rcPricingType" value="TIERED" onchange="togglePricingTypeUI()">
+                            <span class="text-sm font-semibold">เรทขั้นบันได (Tiered / Volume Discount)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- กรณี FLAT RATE -->
+                <div id="flatRateInputs" class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div id="flatCbmField">
+                        <label class="block text-xs font-bold text-blue-800 mb-1">เรทราคาต่อ CBM (<span class="rc-curr-unit">THB</span> / คิว)</label>
+                        <input type="number" step="0.01" min="0" id="rcFlatCbmRate" value="1200" class="w-full border border-blue-200 rounded-xl px-3 py-2 text-sm text-right font-bold bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-800 mb-1">เรทราคาต่อกิโลกรัม (<span class="rc-curr-unit">THB</span> / kg)</label>
+                        <input type="number" step="0.01" min="0" id="rcFlatWeightRate" value="15" class="w-full border border-emerald-200 rounded-xl px-3 py-2 text-sm text-right font-bold bg-white">
+                    </div>
+                </div>
+
+                <!-- กรณี TIERED RATE (ขั้นบันไดอิสระ) -->
+                <div id="tieredRateInputs" class="hidden space-y-4">
+                    <!-- ขั้นบันไดฝั่ง CBM (ซ่อนถ้าเป็นเครื่องบิน) -->
+                    <div id="tieredCbmSection" class="bg-blue-50/50 p-4 rounded-xl border border-blue-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold text-blue-900">📦 ขั้นบันไดฝั่งปริมาตร (CBM Tiers - <span class="rc-curr-unit">THB</span>)</span>
+                            <button type="button" onclick="addTierRow('cbm')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs px-2.5 py-1 rounded-lg font-semibold">+ เพิ่มขั้น CBM</button>
+                        </div>
+                        <p class="text-[11px] text-blue-700 mb-2">ระบุยอด CBM เริ่มต้นของแต่ละขั้น (เช่น 0 ขึ้นไป, 1.0 ขึ้นไป, 5.0 ขึ้นไป)</p>
+                        <div id="cbmTiersContainer" class="space-y-2"></div>
+                    </div>
+
+                    <!-- ขั้นบันไดฝั่งน้ำหนัก (KG) -->
+                    <div class="bg-emerald-50/50 p-4 rounded-xl border border-emerald-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-bold text-emerald-900">⚖️ ขั้นบันไดฝั่งน้ำหนัก (Weight Tiers - kg / <span class="rc-curr-unit">THB</span>)</span>
+                            <button type="button" onclick="addTierRow('weight')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs px-2.5 py-1 rounded-lg font-semibold">+ เพิ่มขั้นน้ำหนัก</button>
+                        </div>
+                        <p class="text-[11px] text-emerald-700 mb-2">ระบุน้ำหนัก (kg) เริ่มต้นของแต่ละขั้น (เช่น 0 kg ขึ้นไป, 100 kg ขึ้นไป, 500 kg ขึ้นไป)</p>
+                        <div id="weightTiersContainer" class="space-y-2"></div>
+                    </div>
+                </div>
+
+                <!-- ค่าขั้นต่ำ & ค่าธรรมเนียมเพิ่มเติมพื้นฐาน -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ค่าขนส่งขั้นต่ำต่อบิล (Minimum Charge - <span class="rc-curr-unit">THB</span>)</label>
+                        <input type="number" step="0.01" min="0" id="rcMinCharge" value="300" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">ค่าบริการเสริม/ค่าเอกสารทั่วไป (Fixed Fee - <span class="rc-curr-unit">THB</span>)</label>
+                        <input type="number" step="0.01" min="0" id="rcFixedFee" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right">
+                    </div>
+                </div>
+
+                <!-- ================================================================= -->
+                <!-- 3. เงื่อนไขการจัดส่งและค่าใช้จ่ายอื่นๆ (แยกตามโหมด รถ/เรือ vs เครื่องบิน) -->
+                <!-- ================================================================= -->
+                <div class="pt-4 border-t-2 border-slate-200 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            🧾 3. เงื่อนไขรับ-ส่ง และค่าใช้จ่ายศุลกากร/เอกสารเพิ่มเติม
+                        </h4>
+                        <span class="text-[11px] text-slate-500">เลือกสกุลเงินได้อิสระ ระบบจะแปลงเป็นบาท (THB) รวมในยอดสุทธิ</span>
+                    </div>
+
+                    <!-- 3.1 รูปแบบการเข้ารับ-จัดส่ง ต้นทางจีน (ใช้ร่วมกันทั้ง 2 โหมด แต่ห้ามเลือก Both) -->
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="text-xs font-bold text-slate-700">🇨🇳 รูปแบบการเข้ารับ-จัดส่ง ต้นทางจีน <span class="text-red-500">*</span></label>
+                            <span id="carrierDefaultOriginHint" class="text-[11px] text-emerald-700 font-medium"></span>
+                        </div>
+                        <div class="flex flex-wrap gap-3">
+                            <label class="cursor-pointer flex items-center gap-2 bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+                                <input type="radio" name="rcChinaDelivery" value="Pick-up" onchange="toggleExtraChargeInputs()">
+                                <span>Pick-up (ให้ขนส่งเข้ารับของ)</span>
+                            </label>
+                            <label class="cursor-pointer flex items-center gap-2 bg-white border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+                                <input type="radio" name="rcChinaDelivery" value="Drop-off" onchange="toggleExtraChargeInputs()">
+                                <span>Drop-off (ซัพพลายเออร์ไปส่งที่โกดังจีน)</span>
+                            </label>
+                        </div>
+                        <p id="chinaBothWarning" class="hidden text-[11px] text-amber-700 bg-amber-50 px-2.5 py-1 rounded border border-amber-200">
+                            ⚠️ บริษัทขนส่งนี้ตั้งค่าเริ่มต้นเป็น <strong>Both</strong> กรุณาเจาะจงเลือก <strong>Pick-up</strong> หรือ <strong>Drop-off</strong> สำหรับ Rate Card ใบนี้
+                        </p>
+                        <!-- ช่องกรอกค่า Pick-up ต้นทางจีน (แสดงเฉพาะเมื่อเลือก Pick-up) -->
+                        <div id="chinaPickupCostBox" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-200/80">
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">ค่า Pick-up จีน</label>
+                                <input type="number" step="0.01" min="0" id="rcChinaPickupCost" placeholder="0.00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">สกุลเงิน</label>
+                                <select id="rcChinaPickupCurr" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="CNY">CNY (¥)</option>
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-7">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">รายละเอียด / หมายเหตุ Pick-up จีน</label>
+                                <input type="text" id="rcChinaPickupNote" placeholder="เช่น ค่ารถเข้ารับจากโรงงานฝอซานไปโกดังกวางโจว" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3.2 รูปแบบการเข้ารับ-จัดส่ง เมื่อสินค้าถึงไทย (ใช้ร่วมกันทั้ง 2 โหมด) -->
+                    <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+                            <label class="text-xs font-bold text-slate-700">🇹🇭 รูปแบบการรับ-ส่ง เมื่อสินค้าถึงไทย</label>
+                            <select id="rcThaiDelivery" onchange="toggleExtraChargeInputs()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold bg-white">
+                                <option value="self_pickup">Self Pick-up (ไปรับสินค้าเองที่โกดังไทย)</option>
+                                <option value="door_to_door">Door to Door (จัดส่งถึงหน้าบริษัท/คลังเรา)</option>
+                            </select>
+                        </div>
+                        <!-- ช่องกรอกค่า Door to Door ไทย (แสดงเฉพาะเมื่อเลือก door_to_door) -->
+                        <div id="thaiD2dCostBox" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-200/80">
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">ค่าจัดส่งในไทย</label>
+                                <input type="number" step="0.01" min="0" id="rcThaiD2dCost" placeholder="0.00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">สกุลเงิน</label>
+                                <select id="rcThaiD2dCurr" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="CNY">CNY (¥)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-7">
+                                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">รายละเอียด / หมายเหตุจัดส่งในไทย</label>
+                                <input type="text" id="rcThaiD2dNote" placeholder="เช่น รถ 4 ล้อส่งถึงคลังบางนา / ค่าขนส่งเอกชนในไทย" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3.3 รายการค่าธรรมเนียมศุลกากร & เอกสาร (กรอกเลข + สกุลเงิน + หมายเหตุ) -->
+                    <div class="grid grid-cols-1 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <!-- ค่าธรรมเนียมศุลกากร -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-4">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">ค่าธรรมเนียมศุลกากร</label>
+                                <input type="number" step="0.01" min="0" id="rcCustomsFee" placeholder="0.00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="rcCustomsFeeCurr" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="CNY">CNY (¥)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-6">
+                                <input type="text" id="rcCustomsFeeNote" placeholder="หมายเหตุค่าธรรมเนียมศุลกากร..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+                            </div>
+                        </div>
+
+                        <!-- ค่าเดินพิธีการ/จัดทำใบขน -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-6">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">ค่าเดินพิธีการ / จัดทำใบขน / ยื่นใบขนเข้าระบบศุลกากร</label>
+                                <input type="number" step="0.01" min="0" id="rcClearanceFee" placeholder="0.00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="rcClearanceFeeCurr" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="CNY">CNY (¥)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4 text-[11px] text-slate-400 pb-1.5">Customs Clearance Fee</div>
+                        </div>
+
+                        <!-- Form E -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-6">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">ค่าเอกสาร Form E</label>
+                                <input type="number" step="0.01" min="0" id="rcFormEFee" placeholder="0.00" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="rcFormEFeeCurr" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="CNY">CNY (¥)</option>
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4 text-[11px] text-slate-400 pb-1.5">เอกสารลดหย่อนภาษีจีน-อาเซียน</div>
+                        </div>
+
+                        <!-- เฉพาะทางรถ/เรือ (LCL): ค่าลงทะเบียนเว็บ -->
+                        <div id="lclWebRegRow" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-6">
+                                <label class="block text-xs font-bold text-blue-800 mb-1">ค่าลงทะเบียนเว็บ (เฉพาะทางรถ/เรือ)</label>
+                                <input type="number" step="0.01" min="0" id="rcWebRegFee" placeholder="0.00" class="w-full border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="rcWebRegFeeCurr" class="w-full border border-blue-200 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="CNY">CNY (¥)</option>
+                                    <option value="USD">USD ($)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-4 text-[11px] text-blue-600 pb-1.5">Paperless / Web Registration</div>
+                        </div>
+
+                        <!-- เฉพาะทางเครื่องบิน (AIR): ค่ารับสินค้าจาก Supplier จีน & ค่าประกันภัย (Insurance) -->
+                        <div id="airOnlyExtraFields" class="hidden space-y-3 pt-2 border-t border-sky-200">
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                                <div class="sm:col-span-6">
+                                    <label class="block text-xs font-bold text-sky-900 mb-1">✈️ ค่ารับสินค้าจาก Supplier จีน (EXW Pick-up)</label>
+                                    <input type="number" step="0.01" min="0" id="rcAirSupplierPickup" placeholder="0.00" class="w-full border border-sky-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <select id="rcAirSupplierPickupCurr" class="w-full border border-sky-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                        <option value="CNY">CNY (¥)</option>
+                                        <option value="USD">USD ($)</option>
+                                        <option value="THB">THB (฿)</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-4 text-[11px] text-sky-700 pb-1.5">ค่ารถรับของต้นทางจีน</div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                                <div class="sm:col-span-5">
+                                    <label class="block text-xs font-bold text-sky-900 mb-1">🛡️ ค่าประกันภัย (Insurance)</label>
+                                    <input type="number" step="0.01" min="0" id="rcAirInsuranceVal" placeholder="0.00" class="w-full border border-sky-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                                </div>
+                                <div class="sm:col-span-3">
+                                    <select id="rcAirInsuranceType" class="w-full border border-sky-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                        <option value="FIXED">ยอดคงที่ (Fixed)</option>
+                                        <option value="PERCENT">% ของยอดค่าระวาง</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <select id="rcAirInsuranceCurr" class="w-full border border-sky-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                        <option value="USD">USD ($)</option>
+                                        <option value="CNY">CNY (¥)</option>
+                                        <option value="THB">THB (฿)</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2 text-[10px] text-sky-700 pb-1.5">ระบุเลขหรือ %</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3.4 ภาษีศุลกากรขาเข้า & ภาษีมูลค่าเพิ่ม VAT 7% -->
+                    <div class="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200 space-y-3">
+                        <div class="text-xs font-bold text-amber-900">🏛️ ภาษีศุลกากรขาเข้า และ ภาษีมูลค่าเพิ่ม (คำนวณบวกเพิ่มตอนท้าย)</div>
+                        
+                        <!-- ภาษีศุลกากรขาเข้า (LCL: ปุ่มติ๊ก 10% + text | AIR: กรอกเลข + text) -->
+                        <div id="lclImportDutyBox" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                            <div class="sm:col-span-5">
+                                <label class="cursor-pointer flex items-center gap-2 text-xs font-bold text-slate-800">
+                                    <input type="checkbox" id="rcLclDuty10Check" class="rounded text-amber-600 w-4 h-4">
+                                    <span>ภาษีศุลกากรขาเข้า 10% (คำนวณตอนท้าย)</span>
+                                </label>
+                            </div>
+                            <div class="sm:col-span-7">
+                                <input type="text" id="rcLclDuty10Note" placeholder="หมายเหตุภาษีขาเข้า 10% (เช่น พิกัดสินค้า, ยกเว้น Form E)..." class="w-full border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+                            </div>
+                        </div>
+
+                        <div id="airImportDutyBox" class="hidden grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div class="sm:col-span-4">
+                                <label class="block text-xs font-bold text-slate-800 mb-1">✈️ ภาษีศุลกากรขาเข้า (ระบุยอดเงิน)</label>
+                                <input type="number" step="0.01" min="0" id="rcAirDutyAmount" placeholder="0.00" class="w-full border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs text-right font-bold bg-white">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <select id="rcAirDutyCurr" class="w-full border border-amber-300 rounded-lg px-2 py-1.5 text-xs font-bold bg-white">
+                                    <option value="THB">THB (฿)</option>
+                                    <option value="USD">USD ($)</option>
+                                    <option value="CNY">CNY (¥)</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-6">
+                                <input type="text" id="rcAirDutyNote" placeholder="หมายเหตุภาษีศุลกากรขาเข้า..." class="w-full border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+                            </div>
+                        </div>
+
+                        <!-- VAT 7% (ใช้ทั้ง LCL และ AIR) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center pt-2 border-t border-amber-200/70">
+                            <div class="sm:col-span-5">
+                                <label class="cursor-pointer flex items-center gap-2 text-xs font-bold text-slate-800">
+                                    <input type="checkbox" id="rcVat7Check" class="rounded text-amber-600 w-4 h-4">
+                                    <span>ภาษีมูลค่าเพิ่ม VAT 7% (คำนวณตอนท้าย)</span>
+                                </label>
+                            </div>
+                            <div class="sm:col-span-7">
+                                <input type="text" id="rcVat7Note" placeholder="หมายเหตุ VAT 7% (เช่น ออกใบกำกับภาษีเต็มรูปแบบได้)..." class="w-full border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3.5 Incoterms และ หมายเหตุอื่นๆ -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">เงื่อนไขการส่งมอบ / Incoterms</label>
+                            <input type="text" id="rcIncoterms" placeholder="เช่น EXW, FOB Shenzhen, CIF Bangkok, DDP" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">เงื่อนไข / หมายเหตุอื่นๆ (Other Notes)</label>
+                            <input type="text" id="rcOtherNote" placeholder="เช่น ราคานี้ไม่รวมค่าตรวจตู้, ยืนราคา 15 วัน..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('rateCardModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">ยกเลิก</button>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-xl text-sm font-semibold shadow-sm">บันทึก Rate Card</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: เลือกดึงสินค้าจากคลัง SKU (Quick Pick SKU)                     -->
+    <!-- ===================================================================== -->
+    <div id="skuModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-xl border border-slate-200">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
+                <h3 class="text-lg font-bold text-slate-800">📦 เลือกสินค้าจากคลัง SKU ที่บันทึกไว้</h3>
+                <button onclick="closeModal('skuModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5">
+                <div id="skuQuickPickList" class="space-y-2">
+                    <!-- Dynamic SKU Items -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 4: ตั้งค่าฐานข้อมูลสำหรับ GitHub Pages (Cloud Sync & Backup)      -->
+    <!-- ===================================================================== -->
+    <div id="cloudConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200">
+            <div class="p-5 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="database" class="w-5 h-5 text-emerald-600"></i>
+                    <h3 class="text-lg font-bold text-slate-800">จัดการระบบบันทึกข้อมูล (GitHub & Team Sync)</h3>
+                </div>
+                <button onclick="closeModal('cloudConfigModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <div class="p-5 space-y-6">
+                <!-- ส่วนที่ 1: Export / Import ไฟล์ JSON (ใช้งานได้ทันทีบน GitHub) -->
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h4 class="font-bold text-sm text-slate-800">1. สำรองและแชร์ข้อมูลด้วยไฟล์ (.JSON) — พร้อมใช้ทันที</h4>
+                            <p class="text-xs text-slate-500 mt-0.5">ส่งออกข้อมูลบริษัทขนส่ง, Rate Card และคลัง SKU ทั้งหมดเป็นไฟล์เดียว เพื่อส่งให้ทีมงานนำเข้า (Import) หรือเก็บสำรอง</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="exportAllDataJson()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> Export ข้อมูลทั้งหมด (.json)
+                        </button>
+                        <label class="cursor-pointer bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                            <i data-lucide="upload" class="w-4 h-4 text-blue-600"></i> Import ข้อมูลจากไฟล์ (.json)
+                            <input type="file" accept=".json" onchange="importAllDataJson(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ส่วนที่ 2: เชื่อมต่อ Firebase Real-time Sync สำหรับทีม -->
+                <div class="bg-emerald-50/40 p-4 rounded-xl border border-emerald-200 space-y-3">
+                    <div>
+                        <h4 class="font-bold text-sm text-emerald-900">2. เชื่อมต่อฐานข้อมูลกลางออนไลน์ (Firebase Real-time Sync)</h4>
+                        <p class="text-xs text-emerald-700 mt-0.5">หากต้องการให้ทีม Supply หลายคนแก้ไขและเห็นข้อมูลตรงกันอัตโนมัติบน GitHub Pages สามารถนำ <code>firebaseConfig</code> (JSON) มาวางด้านล่างนี้</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">รหัสห้องทำงานของทีม (Team Workspace ID)</label>
+                        <input type="text" id="customWorkspaceId" placeholder="เช่น my-company-supply-team" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white font-mono focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Firebase Config (วางโค้ด JSON จาก Firebase Console)</label>
+                        <textarea id="customFirebaseConfigInput" rows="5" placeholder='{"apiKey": "AIzaSy...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono bg-white focus:outline-none focus:border-emerald-500"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <button type="button" onclick="clearCustomFirebaseConfig()" class="text-xs text-red-600 hover:underline">ล้างการตั้งค่า Cloud (กลับใช้โหมด Local)</button>
+                        <button type="button" onclick="saveCustomFirebaseConfig()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-sm">
+                            บันทึกและเชื่อมต่อ Cloud
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT & FIREBASE LOGIC                                           -->
+    <!-- ===================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. INITIAL STATE & SAMPLE DATA
+        // ==========================================
+        const defaultCarriersData = [
+            {
+                id: "carrier_1",
+                name: "Sino-Thai Express (ขนส่ง A)",
+                phone: "02-888-9999 / Line: @sinothai",
+                website: "https://example.com",
+                originCities: ["กวางโจว (Guangzhou)", "เซินเจิ้น (Shenzhen)"],
+                serviceType: "Both",
+                extraServices: "รับเคลียร์ภาษีนำเข้า (Door-to-Door), ฟรีค่าโกดังพักสินค้า 10 วัน, มีบริการตีลังไม้",
+                rateCards: [
+                    {
+                        id: "rc_101",
+                        name: "ทางรถด่วน (สินค้าทั่วไป) - เรทขั้นบันได",
+                        mode: "SEA_LAND",
+                        transitDays: "4-6 วัน",
+                        pricingType: "TIERED",
+                        cbmTiers: [
+                            { min: 0, rate: 4900 },
+                            { min: 1, rate: 4500 },
+                            { min: 3, rate: 4100 }
+                        ],
+                        weightTiers: [
+                            { min: 0, rate: 25 },
+                            { min: 100, rate: 19 },
+                            { min: 500, rate: 15 }
+                        ],
+                        minCharge: 300,
+                        fixedFee: 0
+                    },
+                    {
+                        id: "rc_102",
+                        name: "ทางเรือ (LCL ประหยัด) - เรทคงที่",
+                        mode: "SEA_LAND",
+                        transitDays: "12-15 วัน",
+                        pricingType: "FLAT",
+                        flatCbmRate: 2900,
+                        flatWeightRate: 12,
+                        minCharge: 500,
+                        fixedFee: 100
+                    }
+                ]
+            },
+            {
+                id: "carrier_2",
+                name: "SkyJet Air Cargo (ขนส่ง B)",
+                phone: "089-111-2233 (คุณนัท)",
+                website: "",
+                originCities: ["กวางโจว (Guangzhou)", "ฮ่องกง (Hong Kong)"],
+                serviceType: "Pick-up",
+                extraServices: "ส่งด่วนทางเครื่องบิน 1-2 วันถึงไทย, รับเข้ารับสินค้าถึงหน้าโรงงานในจีน",
+                rateCards: [
+                    {
+                        id: "rc_201",
+                        name: "Air Express ด่วนพิเศษ (ตัวหาร 6000)",
+                        mode: "AIR",
+                        airDivisor: 6000,
+                        transitDays: "1-2 วัน",
+                        pricingType: "TIERED",
+                        weightTiers: [
+                            { min: 0, rate: 145 },
+                            { min: 45, rate: 120 },
+                            { min: 100, rate: 98 }
+                        ],
+                        minCharge: 600,
+                        fixedFee: 150
+                    }
+                ]
+            }
+        ];
+
+        const defaultSkusData = [
+            { id: "sku_1", name: "กล่องกระดาษลูกฟูก A (สินค้าทั่วไป)", w: 40, l: 50, h: 35, weight: 12 },
+            { id: "sku_2", name: "แก้วพลาสติก 16oz (ยกลัง - เบาแต่กินพื้นที่)", w: 45, l: 45, h: 60, weight: 6.5 }
+        ];
+
+        let carriers = [];
+        let savedSkus = [];
+        let items = [
+            { name: "กล่องกระดาษลูกฟูก A (สินค้าทั่วไป)", w: 40, l: 50, h: 35, weight: 12, qty: 10 },
+            { name: "แก้วพลาสติก 16oz (ยกลัง - เบาแต่กินพื้นที่)", w: 45, l: 45, h: 60, weight: 6.5, qty: 15 }
+        ];
+        
+        // เก็บ ID ของ Rate Card ที่ถูกติ๊กเลือกเปรียบเทียบอยู่
+        let selectedRateCardIds = new Set(["rc_101", "rc_102", "rc_201"]);
+        // เก็บแท็กเมืองต้นทางชั่วคราวใน Modal
+        let tempOriginCities = [];
+        // อัตราแลกเปลี่ยนสกุลเงิน (เทียบเป็น THB)
+        let exchangeRates = {
+            THB: 1,
+            CNY: 4.85,
+            USD: 34.50,
+            lastUpdated: null
+        };
+
+        // Firebase Setup
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let activeWorkspaceId = localStorage.getItem('fp_workspace_id') || (typeof __app_id !== 'undefined' ? __app_id : 'freightpro-github-team');
+
+        // ==========================================
+        // 2. TOAST & MODAL HELPERS
+        // ==========================================
+        window.showToast = function(msg, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = type === 'error' 
+                ? 'bg-red-600 text-white' 
+                : (type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white');
+            toast.className = `${colors} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all transform translate-y-0 opacity-100`;
+            toast.innerHTML = `<span>${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        };
+
+        window.closeModal = function(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        };
+
+        // ==========================================
+        // 3. TAB NAVIGATION
+        // ==========================================
+        window.switchTab = function(tabName) {
+            ['calculator', 'carriers', 'skus'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${t}`);
+                btn.classList.remove('bg-emerald-600', 'text-white', 'font-semibold');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'font-medium');
+            });
+
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'font-medium');
+            activeBtn.classList.add('bg-emerald-600', 'text-white', 'font-semibold');
+
+            if (tabName === 'carriers') renderCarrierDirectory();
+            if (tabName === 'skus') renderSkuMasterTable();
+            if (tabName === 'calculator') {
+                populateOriginDropdown();
+                renderSelectableRateCards();
+                calculateAll();
+            }
+            lucide.createIcons();
+        };
+
+        // ==========================================
+        // 4. STORAGE SYNC (GITHUB READY: LOCAL + CUSTOM FIREBASE + JSON BACKUP)
+        // ==========================================
+        async function initStorage() {
+            const badgeDesk = document.getElementById('cloudStatusBadge');
+            const badgeMob = document.getElementById('cloudStatusBadgeMobile');
+            
+            // โหลดข้อมูลล่าสุดจากเครื่องก่อนเสมอ (รองรับการใช้งาน Offline / GitHub Pages ทันที)
+            loadFromLocalStorage();
+            refreshAllUI();
+
+            try {
+                // ตรวจสอบทั้ง Config จากสภาพแวดล้อม และ Config ที่ผู้ใช้ตั้งค่าเองบน GitHub
+                const userSavedConfig = localStorage.getItem('fp_custom_firebase_config');
+                let rawConfig = null;
+
+                if (userSavedConfig) {
+                    rawConfig = JSON.parse(userSavedConfig);
+                } else if (typeof __firebase_config !== 'undefined') {
+                    rawConfig = JSON.parse(__firebase_config);
+                }
+
+                if (!rawConfig || !rawConfig.apiKey) {
+                    throw new Error("Local mode active");
+                }
+
+                const app = initializeApp(rawConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !userSavedConfig) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user) {
+                        const onlineHtml = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Cloud Sync: ${activeWorkspaceId}`;
+                        if (badgeDesk) badgeDesk.innerHTML = onlineHtml;
+                        if (badgeMob) badgeMob.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Cloud`;
+                        subscribeCloudData();
+                    }
+                });
+            } catch (e) {
+                const offlineHtml = `<span class="w-2 h-2 rounded-full bg-sky-400"></span> บันทึกในเบราว์เซอร์ (คลิกเพื่อซิงก์ทีม)`;
+                if (badgeDesk) badgeDesk.innerHTML = offlineHtml;
+                if (badgeMob) badgeMob.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-400"></span> Local`;
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const c = localStorage.getItem('fp_carriers_v1');
+                const s = localStorage.getItem('fp_skus_v1');
+                const savedItems = localStorage.getItem('fp_current_items_v1');
+                const savedSelectedIds = localStorage.getItem('fp_selected_rates_v1');
+                const savedFx = localStorage.getItem('fp_exchange_rates_v1');
+
+                carriers = c ? JSON.parse(c) : JSON.parse(JSON.stringify(defaultCarriersData));
+                savedSkus = s ? JSON.parse(s) : JSON.parse(JSON.stringify(defaultSkusData));
+                if (savedItems) items = JSON.parse(savedItems);
+                if (savedSelectedIds) selectedRateCardIds = new Set(JSON.parse(savedSelectedIds));
+                if (savedFx) {
+                    exchangeRates = { ...exchangeRates, ...JSON.parse(savedFx) };
+                }
+            } catch (e) {
+                carriers = JSON.parse(JSON.stringify(defaultCarriersData));
+                savedSkus = JSON.parse(JSON.stringify(defaultSkusData));
+            }
+            syncFxInputsUI();
+        }
+
+        function saveToLocalStorage() {
+            try {
+                localStorage.setItem('fp_carriers_v1', JSON.stringify(carriers));
+                localStorage.setItem('fp_skus_v1', JSON.stringify(savedSkus));
+                localStorage.setItem('fp_current_items_v1', JSON.stringify(items));
+                localStorage.setItem('fp_selected_rates_v1', JSON.stringify(Array.from(selectedRateCardIds)));
+                localStorage.setItem('fp_exchange_rates_v1', JSON.stringify(exchangeRates));
+            } catch (e) {}
+        }
+
+        // ==========================================
+        // CURRENCY & LIVE EXCHANGE RATE ENGINE
+        // ==========================================
+        function syncFxInputsUI() {
+            const cnyInput = document.getElementById('fxCnyToThb');
+            const usdInput = document.getElementById('fxUsdToThb');
+            const statusEl = document.getElementById('fxLastUpdatedText');
+            if (cnyInput) cnyInput.value = exchangeRates.CNY;
+            if (usdInput) usdInput.value = exchangeRates.USD;
+            if (statusEl && exchangeRates.lastUpdated) {
+                statusEl.innerText = `อัปเดตล่าสุด: ${exchangeRates.lastUpdated} (1 CNY = ${exchangeRates.CNY}฿ | 1 USD = ${exchangeRates.USD}฿)`;
+            }
+        }
+
+        window.updateExchangeRatesManual = function() {
+            const cny = parseFloat(document.getElementById('fxCnyToThb').value);
+            const usd = parseFloat(document.getElementById('fxUsdToThb').value);
+            if (!isNaN(cny) && cny > 0) exchangeRates.CNY = cny;
+            if (!isNaN(usd) && usd > 0) exchangeRates.USD = usd;
+            exchangeRates.lastUpdated = `กำหนดเอง (${new Date().toLocaleTimeString('th-TH')})`;
+            saveToLocalStorage();
+            calculateAll();
+        };
+
+        window.fetchLiveExchangeRates = async function(notify = false) {
+            const btn = document.getElementById('btnFetchFx');
+            if (btn) btn.disabled = true;
+            try {
+                // ดึงเรทแลกเปลี่ยนเงินตราต่างประเทศเทียบกับ THB แบบเรียลไทม์ (Open Exchange Rate API)
+                const res = await fetch('https://open.er-api.com/v6/latest/THB');
+                const data = await res.json();
+                if (data && data.rates && data.rates.CNY && data.rates.USD) {
+                    exchangeRates.CNY = parseFloat((1 / data.rates.CNY).toFixed(4));
+                    exchangeRates.USD = parseFloat((1 / data.rates.USD).toFixed(4));
+                    exchangeRates.lastUpdated = new Date().toLocaleString('th-TH');
+                    syncFxInputsUI();
+                    saveToLocalStorage();
+                    calculateAll();
+                    if (notify) showToast(`💱 อัปเดตเรทตลาดโลกสำเร็จ: 1 CNY = ${exchangeRates.CNY}฿ | 1 USD = ${exchangeRates.USD}฿`);
+                } else {
+                    throw new Error("Invalid FX response");
+                }
+            } catch (err) {
+                if (notify) showToast("⚠️ ไม่สามารถดึงเรทออนไลน์ได้ ใช้เรทล่าสุดที่บันทึกไว้แทน", "info");
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
+        function convertToThb(amount, currency = 'THB') {
+            const val = parseFloat(amount) || 0;
+            if (currency === 'CNY') return val * (exchangeRates.CNY || 4.85);
+            if (currency === 'USD') return val * (exchangeRates.USD || 34.50);
+            return val;
+        }
+
+        function getCurrencySymbol(curr) {
+            if (curr === 'CNY') return '¥';
+            if (curr === 'USD') return '$';
+            return '฿';
+        }
+
+        function subscribeCloudData() {
+            if (!db || !currentUser) return;
+            // Sync Carriers
+            const carriersRef = collection(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'carriers');
+            onSnapshot(carriersRef, (snap) => {
+                if (!snap.empty) {
+                    carriers = [];
+                    snap.forEach(d => carriers.push(d.data()));
+                    saveToLocalStorage();
+                    refreshAllUI();
+                } else {
+                    carriers.forEach(c => syncCarrierToCloud(c));
+                }
+            }, (err) => console.error("Cloud sync error:", err));
+
+            // Sync SKUs
+            const skusRef = collection(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'skus');
+            onSnapshot(skusRef, (snap) => {
+                if (!snap.empty) {
+                    savedSkus = [];
+                    snap.forEach(d => savedSkus.push(d.data()));
+                    saveToLocalStorage();
+                    renderSkuMasterTable();
+                } else {
+                    savedSkus.forEach(s => syncSkuToCloud(s));
+                }
+            }, (err) => console.error("SKU sync error:", err));
+        }
+
+        async function syncCarrierToCloud(carrierObj) {
+            saveToLocalStorage();
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'carriers', carrierObj.id), carrierObj);
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        async function deleteCarrierFromCloud(carrierId) {
+            saveToLocalStorage();
+            if (db && currentUser) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'carriers', carrierId));
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        async function syncSkuToCloud(skuObj) {
+            saveToLocalStorage();
+            if (db && currentUser) {
+                try {
+                    await setDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'skus', skuObj.id), skuObj);
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        async function deleteSkuFromCloud(skuId) {
+            saveToLocalStorage();
+            if (db && currentUser) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'skus', skuId));
+                } catch (e) { console.error(e); }
+            }
+        }
+
+        // ==========================================
+        // GITHUB & BACKUP MANAGEMENT FUNCTIONS
+        // ==========================================
+        window.openCloudConfigModal = function() {
+            document.getElementById('customWorkspaceId').value = activeWorkspaceId;
+            document.getElementById('customFirebaseConfigInput').value = localStorage.getItem('fp_custom_firebase_config') || '';
+            document.getElementById('cloudConfigModal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.saveCustomFirebaseConfig = function() {
+            const wsId = document.getElementById('customWorkspaceId').value.trim() || 'freightpro-github-team';
+            const rawText = document.getElementById('customFirebaseConfigInput').value.trim();
+
+            if (!rawText) {
+                showToast("⚠️ กรุณาวางโค้ด Firebase Config (JSON) ก่อนบันทึก", "error");
+                return;
+            }
+
+            try {
+                // รองรับกรณีผู้ใช้ก๊อปปี้ติดคำว่า const firebaseConfig = { ... }; มาด้วย
+                const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+                const cleanJsonStr = jsonMatch ? jsonMatch[0] : rawText;
+                const parsed = JSON.parse(cleanJsonStr);
+
+                if (!parsed.apiKey || !parsed.projectId) {
+                    throw new Error("รูปแบบ Config ไม่ถูกต้อง (ไม่พบ apiKey หรือ projectId)");
+                }
+
+                localStorage.setItem('fp_workspace_id', wsId);
+                localStorage.setItem('fp_custom_firebase_config', JSON.stringify(parsed));
+                showToast("✅ บันทึกการตั้งค่า Cloud สำเร็จ กำลังรีโหลดเพื่อเชื่อมต่อ...");
+                setTimeout(() => location.reload(), 1000);
+            } catch (err) {
+                showToast("❌ รูปแบบ JSON ไม่ถูกต้อง: " + err.message, "error");
+            }
+        };
+
+        window.clearCustomFirebaseConfig = function() {
+            localStorage.removeItem('fp_custom_firebase_config');
+            localStorage.removeItem('fp_workspace_id');
+            showToast("🔄 ล้างการตั้งค่า Cloud แล้ว กำลังสลับกลับเป็นโหมด Local...", "info");
+            setTimeout(() => location.reload(), 1000);
+        };
+
+        window.exportAllDataJson = function() {
+            const exportPayload = {
+                app: "FreightPro Costing System",
+                exportedAt: new Date().toISOString(),
+                carriers: carriers,
+                savedSkus: savedSkus,
+                items: items
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportPayload, null, 2));
+            const downloadAnchor = document.createElement('a');
+            const dateTag = new Date().toISOString().slice(0, 10);
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `freightpro-backup-${dateTag}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("📤 ดาวน์โหลดไฟล์สำรองข้อมูล (.json) เรียบร้อยแล้ว");
+        };
+
+        window.importAllDataJson = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported.carriers)) {
+                        carriers = imported.carriers;
+                        carriers.forEach(c => syncCarrierToCloud(c));
+                    }
+                    if (Array.isArray(imported.savedSkus)) {
+                        savedSkus = imported.savedSkus;
+                        savedSkus.forEach(s => syncSkuToCloud(s));
+                    }
+                    if (Array.isArray(imported.items)) {
+                        items = imported.items;
+                    }
+                    saveToLocalStorage();
+                    refreshAllUI();
+                    closeModal('cloudConfigModal');
+                    showToast("✅ นำเข้าข้อมูลบริษัทขนส่งและคลัง SKU สำเร็จเรียบร้อย!");
+                } catch (err) {
+                    showToast("❌ ไฟล์ไม่ถูกต้อง ไม่สามารถนำเข้าข้อมูลได้", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        };
+
+        // ==========================================
+        // 5. CARRIER DIRECTORY & RATE CARD UI
+        // ==========================================
+        function refreshAllUI() {
+            populateOriginDropdown();
+            renderSelectableRateCards();
+            renderCarrierDirectory();
+            renderItems();
+            renderSkuMasterTable();
+            calculateAll();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        window.renderCarrierDirectory = function() {
+            const grid = document.getElementById('carrierDirectoryGrid');
+            if (!grid) return;
+
+            if (carriers.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border-2 border-dashed border-slate-200 text-slate-400">ยังไม่มีข้อมูลบริษัทขนส่ง กดปุ่ม <strong>"+ เพิ่มบริษัทขนส่งใหม่"</strong> ด้านบน</div>`;
+                return;
+            }
+
+            const serviceBadges = {
+                'Pick-up': `<span class="bg-purple-100 text-purple-800 px-2 py-0.5 rounded-md text-xs font-semibold">🚚 Pick-up (เข้ารับถึงที่)</span>`,
+                'Drop-off': `<span class="bg-orange-100 text-orange-800 px-2 py-0.5 rounded-md text-xs font-semibold">🏢 Drop-off (ไปส่งเอง)</span>`,
+                'Both': `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md text-xs font-semibold">🔄 Pick-up & Drop-off</span>`
+            };
+
+            grid.innerHTML = carriers.map(c => {
+                const citiesHtml = (c.originCities || []).map(city => 
+                    `<span class="bg-slate-100 text-slate-700 border border-slate-200 px-2 py-0.5 rounded-md text-xs font-medium">📍 ${city}</span>`
+                ).join('');
+
+                const ratesHtml = (c.rateCards || []).map(rc => {
+                    const isAir = rc.mode === 'AIR';
+                    const modeBadge = isAir 
+                        ? `<span class="bg-sky-100 text-sky-800 px-2 py-0.5 rounded text-[11px] font-bold">✈️ เครื่องบิน (÷${rc.airDivisor || 6000})</span>`
+                        : `<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-[11px] font-bold">🚢/🚚 รถ/เรือ (LCL)</span>`;
+                    
+                    let rateSummary = '';
+                    if (rc.pricingType === 'TIERED') {
+                        const wText = (rc.weightTiers || []).map(t => `≥${t.min}kg: ${t.rate}฿`).join(', ');
+                        const cText = !isAir ? (rc.cbmTiers || []).map(t => `≥${t.min}Q: ${t.rate}฿`).join(', ') : '';
+                        rateSummary = `<div class="text-[11px] text-slate-600 mt-1 space-y-0.5">
+                            ${cText ? `<div>• <strong>เรท CBM:</strong> ${cText}</div>` : ''}
+                            <div>• <strong>เรทน้ำหนัก:</strong> ${wText}</div>
+                        </div>`;
+                    } else {
+                        rateSummary = `<div class="text-[11px] text-slate-600 mt-1">
+                            ${!isAir ? `<span>• <strong>CBM:</strong> ${rc.flatCbmRate} ฿/คิว</span> | ` : ''}
+                            <span><strong>น้ำหนัก:</strong> ${rc.flatWeightRate} ฿/kg</span>
+                        </div>`;
+                    }
+
+                    return `
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/80 flex flex-col justify-between gap-2">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-1">
+                                    <span class="font-bold text-slate-800 text-xs sm:text-sm">${rc.name}</span>
+                                    <div class="flex items-center gap-1">
+                                        ${modeBadge}
+                                        <span class="bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded text-[10px] font-semibold">${rc.pricingType === 'TIERED' ? 'ขั้นบันได' : 'เรทคงที่'}</span>
+                                    </div>
+                                </div>
+                                ${rateSummary}
+                                <div class="text-[11px] text-slate-400 mt-1">⏱️ ${rc.transitDays || '-'} | ขั้นต่ำ: ${rc.minCharge || 0}฿ | ค่าเสริม: ${rc.fixedFee || 0}฿</div>
+                            </div>
+                            <div class="flex justify-end gap-2 pt-1.5 border-t border-slate-200/60">
+                                <button onclick="openRateCardModal('${c.id}', '${rc.id}')" class="text-xs text-blue-600 hover:underline font-medium">แก้ไข Rate</button>
+                                <button onclick="deleteRateCard('${c.id}', '${rc.id}')" class="text-xs text-red-500 hover:underline">ลบ</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between">
+                        <div>
+                            <!-- Header -->
+                            <div class="flex justify-between items-start gap-2">
+                                <div>
+                                    <h3 class="text-lg font-bold text-slate-900">${c.name}</h3>
+                                    <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500">
+                                        ${c.phone ? `<span>📞 ${c.phone}</span>` : ''}
+                                        ${c.website ? `<a href="${c.website.startsWith('http') ? c.website : '#'}" target="_blank" class="text-blue-600 hover:underline">🔗 ${c.website}</a>` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="openCarrierModal('${c.id}')" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="แก้ไขข้อมูลบริษัท">
+                                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                    </button>
+                                    <button onclick="deleteCarrier('${c.id}')" class="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition" title="ลบบริษัทขนส่ง">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Origin Cities & Service Type -->
+                            <div class="mt-3 flex flex-wrap items-center gap-1.5">
+                                ${serviceBadges[c.serviceType] || ''}
+                                ${citiesHtml}
+                            </div>
+
+                            <!-- Extra Services -->
+                            ${c.extraServices ? `
+                                <div class="mt-3 p-2.5 bg-amber-50/60 border border-amber-200/60 rounded-xl text-xs text-slate-700">
+                                    <span class="font-bold text-amber-800">✨ บริการเสริม:</span> ${c.extraServices}
+                                </div>
+                            ` : ''}
+
+                            <!-- Rate Cards List -->
+                            <div class="mt-4">
+                                <div class="flex justify-between items-center mb-2">
+                                    <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">📋 Rate Cards ที่บันทึกไว้ (${(c.rateCards || []).length})</span>
+                                    <button onclick="openRateCardModal('${c.id}')" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1">
+                                        + เพิ่ม Rate Card
+                                    </button>
+                                </div>
+                                <div class="space-y-2">
+                                    ${ratesHtml || '<div class="text-xs text-slate-400 italic py-2 text-center bg-slate-50 rounded-xl">ยังไม่มี Rate Card กด "+ เพิ่ม Rate Card" ด้านบน</div>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        };
+
+        // Modal 1: Carrier Profile Functions
+        window.openCarrierModal = function(carrierId = null) {
+            const modal = document.getElementById('carrierModal');
+            document.getElementById('carrierForm').reset();
+            document.getElementById('editCarrierId').value = carrierId || '';
+            tempOriginCities = [];
+
+            if (carrierId) {
+                const c = carriers.find(x => x.id === carrierId);
+                if (c) {
+                    document.getElementById('carrierModalTitle').innerText = "แก้ไขข้อมูลบริษัทขนส่ง";
+                    document.getElementById('cName').value = c.name || '';
+                    document.getElementById('cPhone').value = c.phone || '';
+                    document.getElementById('cWebsite').value = c.website || '';
+                    document.getElementById('cServiceType').value = c.serviceType || 'Both';
+                    document.getElementById('cExtraServices').value = c.extraServices || '';
+                    tempOriginCities = [...(c.originCities || [])];
+                }
+            } else {
+                document.getElementById('carrierModalTitle').innerText = "เพิ่มบริษัทขนส่งใหม่";
+            }
+            renderOriginCityTags();
+            modal.classList.remove('hidden');
+        };
+
+        window.addOriginCityTag = function() {
+            const input = document.getElementById('originCityInput');
+            const val = input.value.trim();
+            if (val && !tempOriginCities.includes(val)) {
+                tempOriginCities.push(val);
+                renderOriginCityTags();
+            }
+            input.value = '';
+            input.focus();
+        };
+
+        window.removeOriginCityTag = function(idx) {
+            tempOriginCities.splice(idx, 1);
+            renderOriginCityTags();
+        };
+
+        function renderOriginCityTags() {
+            const container = document.getElementById('originCitiesContainer');
+            if (tempOriginCities.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-400">ยังไม่ได้ระบุเมืองต้นทาง...</span>`;
+                return;
+            }
+            container.innerHTML = tempOriginCities.map((city, idx) => `
+                <span class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5">
+                    📍 ${city}
+                    <button type="button" onclick="removeOriginCityTag(${idx})" class="hover:text-red-600 font-bold">✕</button>
+                </span>
+            `).join('');
+        }
+
+        window.saveCarrierProfile = function(e) {
+            e.preventDefault();
+            // เผื่อผู้ใช้พิมพ์เมืองค้างไว้ในช่องแต่ลืมกดปุ่มเพิ่ม
+            const pendingCity = document.getElementById('originCityInput').value.trim();
+            if (pendingCity && !tempOriginCities.includes(pendingCity)) {
+                tempOriginCities.push(pendingCity);
+            }
+            if (tempOriginCities.length === 0) {
+                showToast("⚠️ กรุณาระบุเมืองต้นทางอย่างน้อย 1 เมือง", "error");
+                return;
+            }
+
+            const editId = document.getElementById('editCarrierId').value;
+            const payload = {
+                id: editId || `carrier_${Date.now()}`,
+                name: document.getElementById('cName').value.trim(),
+                phone: document.getElementById('cPhone').value.trim(),
+                website: document.getElementById('cWebsite').value.trim(),
+                serviceType: document.getElementById('cServiceType').value,
+                originCities: tempOriginCities,
+                extraServices: document.getElementById('cExtraServices').value.trim(),
+                rateCards: []
+            };
+
+            if (editId) {
+                const idx = carriers.findIndex(x => x.id === editId);
+                if (idx !== -1) {
+                    payload.rateCards = carriers[idx].rateCards || [];
+                    carriers[idx] = payload;
+                }
+            } else {
+                carriers.push(payload);
+            }
+
+            syncCarrierToCloud(payload);
+            closeModal('carrierModal');
+            refreshAllUI();
+            showToast(`✅ บันทึกข้อมูลบริษัท "${payload.name}" เรียบร้อยแล้ว`);
+        };
+
+        window.deleteCarrier = function(carrierId) {
+            const idx = carriers.findIndex(x => x.id === carrierId);
+            if (idx !== -1) {
+                const name = carriers[idx].name;
+                carriers.splice(idx, 1);
+                deleteCarrierFromCloud(carrierId);
+                refreshAllUI();
+                showToast(`🗑️ ลบบริษัท "${name}" เรียบร้อยแล้ว`, "info");
+            }
+        };
+
+        // Modal 2: Rate Card Functions
+        window.openRateCardModal = function(carrierId, rateCardId = null) {
+            const carrier = carriers.find(x => x.id === carrierId);
+            if (!carrier) return;
+
+            document.getElementById('rateCardForm').reset();
+            document.getElementById('rcCarrierId').value = carrierId;
+            document.getElementById('rcId').value = rateCardId || '';
+            document.getElementById('rateModalCarrierSubtitle').innerText = `บริษัทขนส่ง: ${carrier.name} (ค่าเริ่มต้นบริษัท: ${carrier.serviceType})`;
+
+            // Reset Tiers Container
+            document.getElementById('cbmTiersContainer').innerHTML = '';
+            document.getElementById('weightTiersContainer').innerHTML = '';
+
+            // ตั้งค่า Default รูปแบบรับ-ส่งต้นทางจีนตามข้อมูลบริษัทขนส่ง (ห้ามเลือก Both)
+            const defaultChinaRadio = document.querySelectorAll('input[name="rcChinaDelivery"]');
+            defaultChinaRadio.forEach(r => r.checked = false);
+            const bothWarn = document.getElementById('chinaBothWarning');
+            const originHint = document.getElementById('carrierDefaultOriginHint');
+
+            if (carrier.serviceType === 'Pick-up' || carrier.serviceType === 'Drop-off') {
+                const targetRadio = document.querySelector(`input[name="rcChinaDelivery"][value="${carrier.serviceType}"]`);
+                if (targetRadio) targetRadio.checked = true;
+                bothWarn.classList.add('hidden');
+                originHint.innerText = `ค่าเริ่มต้นจากบริษัท: ${carrier.serviceType}`;
+            } else {
+                // กรณีบริษัทเป็น Both ต้องให้ผู้ใช้เลือกอย่างใดอย่างหนึ่ง (ห้ามเลือก Both)
+                bothWarn.classList.remove('hidden');
+                originHint.innerText = `บริษัทตั้งค่าเป็น Both (กรุณาเลือก Pick-up หรือ Drop-off)`;
+            }
+
+            if (rateCardId) {
+                const rc = (carrier.rateCards || []).find(r => r.id === rateCardId);
+                if (rc) {
+                    document.getElementById('rateModalTitle').innerText = "แก้ไข Rate Card";
+                    document.getElementById('rcName').value = rc.name || '';
+                    document.getElementById('rcTransitDays').value = rc.transitDays || '';
+                    document.getElementById('rcBaseCurrency').value = rc.baseCurrency || 'THB';
+                    document.querySelector(`input[name="rcMode"][value="${rc.mode || 'SEA_LAND'}"]`).checked = true;
+                    document.getElementById('rcAirDivisor').value = rc.airDivisor || 6000;
+                    document.querySelector(`input[name="rcPricingType"][value="${rc.pricingType || 'FLAT'}"]`).checked = true;
+                    
+                    document.getElementById('rcFlatCbmRate').value = rc.flatCbmRate || 0;
+                    document.getElementById('rcFlatWeightRate').value = rc.flatWeightRate || 0;
+                    document.getElementById('rcMinCharge').value = rc.minCharge || 0;
+                    document.getElementById('rcFixedFee').value = rc.fixedFee || 0;
+
+                    // โหลดเงื่อนไขเพิ่มเติม
+                    if (rc.chinaDelivery && (rc.chinaDelivery === 'Pick-up' || rc.chinaDelivery === 'Drop-off')) {
+                        const rChina = document.querySelector(`input[name="rcChinaDelivery"][value="${rc.chinaDelivery}"]`);
+                        if (rChina) rChina.checked = true;
+                        bothWarn.classList.add('hidden');
+                    }
+                    document.getElementById('rcChinaPickupCost').value = rc.chinaPickupCost || '';
+                    document.getElementById('rcChinaPickupCurr').value = rc.chinaPickupCurr || 'CNY';
+                    document.getElementById('rcChinaPickupNote').value = rc.chinaPickupNote || '';
+
+                    document.getElementById('rcThaiDelivery').value = rc.thaiDelivery || 'self_pickup';
+                    document.getElementById('rcThaiD2dCost').value = rc.thaiD2dCost || '';
+                    document.getElementById('rcThaiD2dCurr').value = rc.thaiD2dCurr || 'THB';
+                    document.getElementById('rcThaiD2dNote').value = rc.thaiD2dNote || '';
+
+                    document.getElementById('rcCustomsFee').value = rc.customsFee || '';
+                    document.getElementById('rcCustomsFeeCurr').value = rc.customsFeeCurr || 'THB';
+                    document.getElementById('rcCustomsFeeNote').value = rc.customsFeeNote || '';
+
+                    document.getElementById('rcClearanceFee').value = rc.clearanceFee || '';
+                    document.getElementById('rcClearanceFeeCurr').value = rc.clearanceFeeCurr || 'THB';
+
+                    document.getElementById('rcFormEFee').value = rc.formEFee || '';
+                    document.getElementById('rcFormEFeeCurr').value = rc.formEFeeCurr || 'CNY';
+
+                    document.getElementById('rcWebRegFee').value = rc.webRegFee || '';
+                    document.getElementById('rcWebRegFeeCurr').value = rc.webRegFeeCurr || 'THB';
+
+                    document.getElementById('rcAirSupplierPickup').value = rc.airSupplierPickup || '';
+                    document.getElementById('rcAirSupplierPickupCurr').value = rc.airSupplierPickupCurr || 'CNY';
+
+                    document.getElementById('rcAirInsuranceVal').value = rc.airInsuranceVal || '';
+                    document.getElementById('rcAirInsuranceType').value = rc.airInsuranceType || 'FIXED';
+                    document.getElementById('rcAirInsuranceCurr').value = rc.airInsuranceCurr || 'USD';
+
+                    document.getElementById('rcLclDuty10Check').checked = !!rc.lclDuty10Check;
+                    document.getElementById('rcLclDuty10Note').value = rc.lclDuty10Note || '';
+
+                    document.getElementById('rcAirDutyAmount').value = rc.airDutyAmount || '';
+                    document.getElementById('rcAirDutyCurr').value = rc.airDutyCurr || 'THB';
+                    document.getElementById('rcAirDutyNote').value = rc.airDutyNote || '';
+
+                    document.getElementById('rcVat7Check').checked = !!rc.vat7Check;
+                    document.getElementById('rcVat7Note').value = rc.vat7Note || '';
+
+                    document.getElementById('rcIncoterms').value = rc.incoterms || '';
+                    document.getElementById('rcOtherNote').value = rc.otherNote || '';
+
+                    (rc.cbmTiers || []).forEach(t => addTierRow('cbm', t.min, t.rate));
+                    (rc.weightTiers || []).forEach(t => addTierRow('weight', t.min, t.rate));
+                }
+            } else {
+                document.getElementById('rateModalTitle').innerText = "สร้าง Rate Card ใหม่";
+                document.getElementById('rcBaseCurrency').value = 'THB';
+                // Default sample tiers
+                addTierRow('cbm', 0, 1500);
+                addTierRow('cbm', 1, 1200);
+                addTierRow('weight', 0, 25);
+                addTierRow('weight', 100, 18);
+            }
+
+            updateRateCurrencyLabels();
+            toggleRateModeUI();
+            togglePricingTypeUI();
+            toggleExtraChargeInputs();
+            document.getElementById('rateCardModal').classList.remove('hidden');
+        };
+
+        window.updateRateCurrencyLabels = function() {
+            const curr = document.getElementById('rcBaseCurrency')?.value || 'THB';
+            document.querySelectorAll('.rc-curr-unit').forEach(el => el.innerText = curr);
+        };
+
+        window.toggleExtraChargeInputs = function() {
+            const chinaSelected = document.querySelector('input[name="rcChinaDelivery"]:checked')?.value;
+            const thaiSelected = document.getElementById('rcThaiDelivery')?.value;
+
+            document.getElementById('chinaPickupCostBox').classList.toggle('hidden', chinaSelected !== 'Pick-up');
+            document.getElementById('thaiD2dCostBox').classList.toggle('hidden', thaiSelected !== 'door_to_door');
+            if (chinaSelected) {
+                document.getElementById('chinaBothWarning').classList.add('hidden');
+            }
+        };
+
+        window.toggleRateModeUI = function() {
+            const mode = document.querySelector('input[name="rcMode"]:checked').value;
+            const isAir = mode === 'AIR';
+            document.getElementById('airDivisorBox').classList.toggle('hidden', !isAir);
+            document.getElementById('flatCbmField').classList.toggle('hidden', isAir);
+            document.getElementById('tieredCbmSection').classList.toggle('hidden', isAir);
+
+            // สลับฟิลด์เงื่อนไขเฉพาะของ LCL vs AIR
+            document.getElementById('lclWebRegRow').classList.toggle('hidden', isAir);
+            document.getElementById('lclImportDutyBox').classList.toggle('hidden', isAir);
+            document.getElementById('airOnlyExtraFields').classList.toggle('hidden', !isAir);
+            document.getElementById('airImportDutyBox').classList.toggle('hidden', !isAir);
+        };
+
+        window.togglePricingTypeUI = function() {
+            const pType = document.querySelector('input[name="rcPricingType"]:checked').value;
+            const isTiered = pType === 'TIERED';
+            document.getElementById('flatRateInputs').classList.toggle('hidden', isTiered);
+            document.getElementById('tieredRateInputs').classList.toggle('hidden', !isTiered);
+        };
+
+        window.addTierRow = function(type, minVal = 0, rateVal = 0) {
+            const container = document.getElementById(type === 'cbm' ? 'cbmTiersContainer' : 'weightTiersContainer');
+            const unitLabel = type === 'cbm' ? 'CBM ขึ้นไป' : 'kg ขึ้นไป';
+            const curr = document.getElementById('rcBaseCurrency')?.value || 'THB';
+            const rateLabel = type === 'cbm' ? `${curr} / CBM` : `${curr} / kg`;
+
+            const row = document.createElement('div');
+            row.className = "flex items-center gap-2 bg-white p-2 rounded-lg border border-slate-200 tier-row";
+            row.innerHTML = `
+                <span class="text-xs text-slate-500">ตั้งแต่</span>
+                <input type="number" step="0.01" min="0" value="${minVal}" class="tier-min w-24 border border-slate-300 rounded px-2 py-1 text-xs text-right font-bold" required>
+                <span class="text-xs text-slate-600 font-medium">${unitLabel} ➔ คิดเรท</span>
+                <input type="number" step="0.01" min="0" value="${rateVal}" class="tier-rate w-28 border border-slate-300 rounded px-2 py-1 text-xs text-right font-bold text-emerald-700" required>
+                <span class="text-xs text-slate-500 rc-curr-unit">${rateLabel}</span>
+                <button type="button" onclick="this.parentElement.remove()" class="ml-auto text-slate-400 hover:text-red-500 font-bold px-1.5">✕</button>
+            `;
+            container.appendChild(row);
+        };
+
+        function extractTiersFromContainer(containerId) {
+            const rows = document.querySelectorAll(`#${containerId} .tier-row`);
+            const tiers = [];
+            rows.forEach(r => {
+                const min = parseFloat(r.querySelector('.tier-min').value) || 0;
+                const rate = parseFloat(r.querySelector('.tier-rate').value) || 0;
+                tiers.push({ min, rate });
+            });
+            // เรียงจากขั้นต่ำน้อยไปมากเสมอ
+            return tiers.sort((a, b) => a.min - b.min);
+        }
+
+        window.saveRateCard = function(e) {
+            e.preventDefault();
+            const carrierId = document.getElementById('rcCarrierId').value;
+            const rcId = document.getElementById('rcId').value || `rc_${Date.now()}`;
+            const carrier = carriers.find(x => x.id === carrierId);
+            if (!carrier) return;
+
+            const chinaDelivery = document.querySelector('input[name="rcChinaDelivery"]:checked')?.value;
+            if (!chinaDelivery) {
+                showToast("⚠️ กรุณาเลือกรูปแบบการเข้ารับ-จัดส่ง ต้นทางจีน (Pick-up หรือ Drop-off)", "error");
+                return;
+            }
+
+            const mode = document.querySelector('input[name="rcMode"]:checked').value;
+            const pricingType = document.querySelector('input[name="rcPricingType"]:checked').value;
+
+            const newRateCard = {
+                id: rcId,
+                name: document.getElementById('rcName').value.trim(),
+                baseCurrency: document.getElementById('rcBaseCurrency').value || 'THB',
+                mode: mode,
+                airDivisor: mode === 'AIR' ? (parseFloat(document.getElementById('rcAirDivisor').value) || 6000) : null,
+                transitDays: document.getElementById('rcTransitDays').value.trim(),
+                pricingType: pricingType,
+                flatCbmRate: parseFloat(document.getElementById('rcFlatCbmRate').value) || 0,
+                flatWeightRate: parseFloat(document.getElementById('rcFlatWeightRate').value) || 0,
+                cbmTiers: pricingType === 'TIERED' && mode === 'SEA_LAND' ? extractTiersFromContainer('cbmTiersContainer') : [],
+                weightTiers: pricingType === 'TIERED' ? extractTiersFromContainer('weightTiersContainer') : [],
+                minCharge: parseFloat(document.getElementById('rcMinCharge').value) || 0,
+                fixedFee: parseFloat(document.getElementById('rcFixedFee').value) || 0,
+
+                // เงื่อนไขรับ-ส่ง & ค่าใช้จ่ายเพิ่มเติมทั้งหมด
+                chinaDelivery: chinaDelivery,
+                chinaPickupCost: parseFloat(document.getElementById('rcChinaPickupCost').value) || 0,
+                chinaPickupCurr: document.getElementById('rcChinaPickupCurr').value || 'CNY',
+                chinaPickupNote: document.getElementById('rcChinaPickupNote').value.trim(),
+
+                thaiDelivery: document.getElementById('rcThaiDelivery').value || 'self_pickup',
+                thaiD2dCost: parseFloat(document.getElementById('rcThaiD2dCost').value) || 0,
+                thaiD2dCurr: document.getElementById('rcThaiD2dCurr').value || 'THB',
+                thaiD2dNote: document.getElementById('rcThaiD2dNote').value.trim(),
+
+                customsFee: parseFloat(document.getElementById('rcCustomsFee').value) || 0,
+                customsFeeCurr: document.getElementById('rcCustomsFeeCurr').value || 'THB',
+                customsFeeNote: document.getElementById('rcCustomsFeeNote').value.trim(),
+
+                clearanceFee: parseFloat(document.getElementById('rcClearanceFee').value) || 0,
+                clearanceFeeCurr: document.getElementById('rcClearanceFeeCurr').value || 'THB',
+
+                formEFee: parseFloat(document.getElementById('rcFormEFee').value) || 0,
+                formEFeeCurr: document.getElementById('rcFormEFeeCurr').value || 'CNY',
+
+                webRegFee: parseFloat(document.getElementById('rcWebRegFee').value) || 0,
+                webRegFeeCurr: document.getElementById('rcWebRegFeeCurr').value || 'THB',
+
+                airSupplierPickup: parseFloat(document.getElementById('rcAirSupplierPickup').value) || 0,
+                airSupplierPickupCurr: document.getElementById('rcAirSupplierPickupCurr').value || 'CNY',
+
+                airInsuranceVal: parseFloat(document.getElementById('rcAirInsuranceVal').value) || 0,
+                airInsuranceType: document.getElementById('rcAirInsuranceType').value || 'FIXED',
+                airInsuranceCurr: document.getElementById('rcAirInsuranceCurr').value || 'USD',
+
+                lclDuty10Check: document.getElementById('rcLclDuty10Check').checked,
+                lclDuty10Note: document.getElementById('rcLclDuty10Note').value.trim(),
+
+                airDutyAmount: parseFloat(document.getElementById('rcAirDutyAmount').value) || 0,
+                airDutyCurr: document.getElementById('rcAirDutyCurr').value || 'THB',
+                airDutyNote: document.getElementById('rcAirDutyNote').value.trim(),
+
+                vat7Check: document.getElementById('rcVat7Check').checked,
+                vat7Note: document.getElementById('rcVat7Note').value.trim(),
+
+                incoterms: document.getElementById('rcIncoterms').value.trim(),
+                otherNote: document.getElementById('rcOtherNote').value.trim()
+            };
+
+            if (!carrier.rateCards) carrier.rateCards = [];
+            const existingIdx = carrier.rateCards.findIndex(r => r.id === rcId);
+            if (existingIdx !== -1) {
+                carrier.rateCards[existingIdx] = newRateCard;
+            } else {
+                carrier.rateCards.push(newRateCard);
+                // เลือกให้ใช้งานในหน้าคำนวณอัตโนมัติเมื่อสร้างใหม่
+                selectedRateCardIds.add(rcId);
+            }
+
+            syncCarrierToCloud(carrier);
+            closeModal('rateCardModal');
+            refreshAllUI();
+            showToast(`✅ บันทึก Rate Card "${newRateCard.name}" เรียบร้อยแล้ว`);
+        };
+
+        window.deleteRateCard = function(carrierId, rcId) {
+            const carrier = carriers.find(x => x.id === carrierId);
+            if (!carrier) return;
+            carrier.rateCards = (carrier.rateCards || []).filter(r => r.id !== rcId);
+            selectedRateCardIds.delete(rcId);
+            syncCarrierToCloud(carrier);
+            refreshAllUI();
+            showToast("🗑️ ลบ Rate Card เรียบร้อยแล้ว", "info");
+        };
+
+        // ==========================================
+        // 6. CALCULATOR TAB: ORIGIN FILTER & SELECTION
+        // ==========================================
+        window.populateOriginDropdown = function() {
+            const select = document.getElementById('originFilterSelect');
+            if (!select) return;
+            const currentVal = select.value;
+
+            const citySet = new Set();
+            carriers.forEach(c => {
+                (c.originCities || []).forEach(city => citySet.add(city));
+            });
+
+            select.innerHTML = `<option value="ALL">🌐 แสดงทุกเมืองต้นทาง (${citySet.size} เมือง)</option>`;
+            Array.from(citySet).sort().forEach(city => {
+                select.innerHTML += `<option value="${city}">📍 ${city}</option>`;
+            });
+
+            if (currentVal && (currentVal === 'ALL' || citySet.has(currentVal))) {
+                select.value = currentVal;
+            }
+        };
+
+        window.handleOriginFilterChange = function() {
+            const selectedOrigin = document.getElementById('originFilterSelect').value;
+            const modeFilter = document.getElementById('modeFilterSelect').value;
+
+            // เมื่อเลือกเมืองต้นทาง ให้ติ๊กเลือก Rate Card ทั้งหมดของเมืองนั้นให้อัตโนมัติเพื่อความสะดวกของทีม Supply
+            if (selectedOrigin !== 'ALL') {
+                selectedRateCardIds.clear();
+                carriers.forEach(c => {
+                    if ((c.originCities || []).includes(selectedOrigin)) {
+                        (c.rateCards || []).forEach(rc => {
+                            if (modeFilter === 'ALL' || rc.mode === modeFilter) {
+                                selectedRateCardIds.add(rc.id);
+                            }
+                        });
+                    }
+                });
+            }
+            renderSelectableRateCards();
+            calculateAll();
+        };
+
+        function getFilteredRateCards() {
+            const selectedOrigin = document.getElementById('originFilterSelect')?.value || 'ALL';
+            const modeFilter = document.getElementById('modeFilterSelect')?.value || 'ALL';
+            const list = [];
+
+            carriers.forEach(c => {
+                const matchOrigin = selectedOrigin === 'ALL' || (c.originCities || []).includes(selectedOrigin);
+                if (!matchOrigin) return;
+
+                (c.rateCards || []).forEach(rc => {
+                    const matchMode = modeFilter === 'ALL' || rc.mode === modeFilter;
+                    if (matchMode) {
+                        list.push({ carrier: c, rateCard: rc });
+                    }
+                });
+            });
+            return list;
+        }
+
+        window.renderSelectableRateCards = function() {
+            const grid = document.getElementById('selectableRatesGrid');
+            if (!grid) return;
+
+            const filtered = getFilteredRateCards();
+            
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">ไม่พบ Rate Card ในเงื่อนไขที่เลือก กรุณาเปลี่ยนตัวกรอง หรือเพิ่ม Rate Card ในเมนู <strong>"ข้อมูลบริษัทขนส่ง"</strong></div>`;
+                updateSelectedCountText();
+                return;
+            }
+
+            grid.innerHTML = filtered.map(({ carrier, rateCard }) => {
+                const isChecked = selectedRateCardIds.has(rateCard.id);
+                const isAir = rateCard.mode === 'AIR';
+                return `
+                    <label class="cursor-pointer border-2 rounded-xl p-3 flex items-start gap-2.5 transition ${isChecked ? 'border-emerald-500 bg-emerald-50/40' : 'border-slate-200 bg-white hover:border-slate-300'}">
+                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleRateCardSelection('${rateCard.id}', this.checked)" class="mt-1 rounded text-emerald-600 focus:ring-emerald-500">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-bold text-emerald-700 truncate">${carrier.name}</span>
+                                <span class="text-[10px] px-1.5 py-0.5 rounded font-bold shrink-0 ${isAir ? 'bg-sky-100 text-sky-800' : 'bg-blue-100 text-blue-800'}">
+                                    ${isAir ? '✈️ Air' : '🚢/🚚 LCL'}
+                                </span>
+                            </div>
+                            <div class="text-xs font-semibold text-slate-800 truncate mt-0.5">${rateCard.name}</div>
+                            <div class="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
+                                <span>⏱️ ${rateCard.transitDays || '-'}</span>
+                                <span class="bg-slate-100 px-1.5 rounded text-[10px]">${rateCard.pricingType === 'TIERED' ? 'เรทขั้นบันได' : 'เรทคงที่'}</span>
+                            </div>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+
+            updateSelectedCountText();
+        };
+
+        window.toggleRateCardSelection = function(rcId, isChecked) {
+            if (isChecked) selectedRateCardIds.add(rcId);
+            else selectedRateCardIds.delete(rcId);
+            saveToLocalStorage();
+            renderSelectableRateCards();
+            calculateAll();
+        };
+
+        window.selectAllVisibleRates = function(selectAll) {
+            const filtered = getFilteredRateCards();
+            filtered.forEach(({ rateCard }) => {
+                if (selectAll) selectedRateCardIds.add(rateCard.id);
+                else selectedRateCardIds.delete(rateCard.id);
+            });
+            saveToLocalStorage();
+            renderSelectableRateCards();
+            calculateAll();
+        };
+
+        function updateSelectedCountText() {
+            const el = document.getElementById('selectedCountText');
+            if (el) el.innerText = selectedRateCardIds.size;
+        }
+
+        // ==========================================
+        // 7. SHIPMENT ITEMS & SKU MASTER FUNCTIONS
+        // ==========================================
+        window.renderItems = function() {
+            const tbody = document.getElementById('itemTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            items.forEach((item, index) => {
+                const cbm = ((item.w * item.l * item.h) / 1000000) * item.qty;
+                const totalW = item.weight * item.qty;
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="p-2">
+                            <input type="text" value="${item.name}" onchange="updateItem(${index}, 'name', this.value)" class="border border-slate-300 rounded-lg px-2.5 py-1.5 w-full text-xs sm:text-sm focus:outline-none focus:border-blue-500">
+                        </td>
+                        <td class="p-2"><input type="number" min="0" value="${item.w}" oninput="updateItem(${index}, 'w', parseFloat(this.value))" class="border border-slate-300 rounded-lg px-2 py-1.5 w-full text-right text-xs sm:text-sm"></td>
+                        <td class="p-2"><input type="number" min="0" value="${item.l}" oninput="updateItem(${index}, 'l', parseFloat(this.value))" class="border border-slate-300 rounded-lg px-2 py-1.5 w-full text-right text-xs sm:text-sm"></td>
+                        <td class="p-2"><input type="number" min="0" value="${item.h}" oninput="updateItem(${index}, 'h', parseFloat(this.value))" class="border border-slate-300 rounded-lg px-2 py-1.5 w-full text-right text-xs sm:text-sm"></td>
+                        <td class="p-2"><input type="number" step="0.1" min="0" value="${item.weight}" oninput="updateItem(${index}, 'weight', parseFloat(this.value))" class="border border-slate-300 rounded-lg px-2 py-1.5 w-full text-right text-xs sm:text-sm"></td>
+                        <td class="p-2"><input type="number" min="0" value="${item.qty}" oninput="updateItem(${index}, 'qty', parseFloat(this.value))" class="border border-slate-300 rounded-lg px-2 py-1.5 w-full text-right font-bold text-blue-600 text-xs sm:text-sm"></td>
+                        <td class="p-2 text-right font-mono text-xs sm:text-sm text-slate-700">${cbm.toFixed(4)}</td>
+                        <td class="p-2 text-right font-mono text-xs sm:text-sm text-slate-700">${totalW.toFixed(2)}</td>
+                        <td class="p-2 text-center">
+                            <div class="flex items-center justify-center gap-1">
+                                <button onclick="saveSingleItemToSku(${index})" title="บันทึกขนาดนี้ลงคลัง SKU" class="text-slate-400 hover:text-blue-600 p-1 rounded hover:bg-blue-50 transition">💾</button>
+                                <button onclick="removeItem(${index})" title="ลบรายการ" class="text-slate-400 hover:text-red-600 font-bold px-1.5 py-1 rounded hover:bg-red-50 transition">✕</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            });
+        };
+
+        window.updateItem = function(index, field, value) {
+            items[index][field] = field === 'name' ? value : (isNaN(value) ? 0 : value);
+            saveToLocalStorage();
+            calculateAll();
+            // อัปเดตเฉพาะตัวเลขสรุปในแถวเพื่อไม่ให้เสีย Focus ตอนพิมพ์
+            const rows = document.getElementById('itemTableBody').rows;
+            if (rows[index]) {
+                const item = items[index];
+                const cbm = ((item.w * item.l * item.h) / 1000000) * item.qty;
+                const totalW = item.weight * item.qty;
+                rows[index].cells[6].innerText = cbm.toFixed(4);
+                rows[index].cells[7].innerText = totalW.toFixed(2);
+            }
+        };
+
+        window.addItemRow = function() {
+            items.push({ name: "สินค้าใหม่", w: 30, l: 30, h: 30, weight: 5, qty: 1 });
+            saveToLocalStorage();
+            renderItems();
+            calculateAll();
+        };
+
+        window.removeItem = function(index) {
+            items.splice(index, 1);
+            saveToLocalStorage();
+            renderItems();
+            calculateAll();
+        };
+
+        // SKU Master Operations
+        window.saveSingleItemToSku = function(index) {
+            const item = items[index];
+            if (!item) return;
+            const skuObj = {
+                id: `sku_${Date.now()}`,
+                name: item.name || 'สินค้าไม่มีชื่อ',
+                w: item.w || 0,
+                l: item.l || 0,
+                h: item.h || 0,
+                weight: item.weight || 0
+            };
+            savedSkus.unshift(skuObj);
+            syncSkuToCloud(skuObj);
+            showToast(`💾 บันทึก "${skuObj.name}" เข้าคลัง SKU เรียบร้อยแล้ว`);
+        };
+
+        window.saveAllCurrentItemsToSku = function() {
+            if (items.length === 0) return;
+            items.forEach((item, i) => {
+                const skuObj = {
+                    id: `sku_${Date.now()}_${i}`,
+                    name: item.name || 'สินค้าไม่มีชื่อ',
+                    w: item.w || 0,
+                    l: item.l || 0,
+                    h: item.h || 0,
+                    weight: item.weight || 0
+                };
+                savedSkus.unshift(skuObj);
+                syncSkuToCloud(skuObj);
+            });
+            renderSkuMasterTable();
+            showToast(`✅ บันทึกสินค้าทั้งหมด ${items.length} รายการลงคลัง SKU แล้ว`);
+        };
+
+        window.renderSkuMasterTable = function() {
+            const tbody = document.getElementById('skuMasterTableBody');
+            if (!tbody) return;
+            if (savedSkus.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">ยังไม่มีข้อมูล SKU ในคลัง กดปุ่มรูปแผ่นดิสก์ (💾) ที่ท้ายรายการสินค้าเพื่อบันทึกเก็บไว้ใช้ภายหลัง</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = savedSkus.map(s => {
+                const cbmPerBox = (s.w * s.l * s.h) / 1000000;
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 font-semibold text-slate-800">${s.name}</td>
+                        <td class="p-3 text-right font-mono">${s.w}</td>
+                        <td class="p-3 text-right font-mono">${s.l}</td>
+                        <td class="p-3 text-right font-mono">${s.h}</td>
+                        <td class="p-3 text-right font-mono text-blue-600">${cbmPerBox.toFixed(4)}</td>
+                        <td class="p-3 text-right font-mono text-emerald-600">${s.weight}</td>
+                        <td class="p-3 text-center">
+                            <button onclick="addSkuToCalculator('${s.id}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 px-2.5 py-1 rounded-lg text-xs font-bold mr-1">+ ดึงไปคำนวณ</button>
+                            <button onclick="deleteSku('${s.id}')" class="text-red-500 hover:underline text-xs">ลบ</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        window.openSkuModal = function() {
+            const list = document.getElementById('skuQuickPickList');
+            if (savedSkus.length === 0) {
+                list.innerHTML = `<div class="text-center py-6 text-slate-400 text-sm">ยังไม่มี SKU ที่บันทึกไว้ในคลัง</div>`;
+            } else {
+                list.innerHTML = savedSkus.map(s => `
+                    <div class="flex items-center justify-between p-3 border border-slate-200 rounded-xl hover:bg-slate-50">
+                        <div>
+                            <div class="font-bold text-sm text-slate-800">${s.name}</div>
+                            <div class="text-xs text-slate-500">ขนาด: ${s.w}×${s.l}×${s.h} cm | น้ำหนัก: ${s.weight} kg/กล่อง</div>
+                        </div>
+                        <button onclick="addSkuToCalculator('${s.id}'); closeModal('skuModal');" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+                            + เพิ่มเข้ารายการ
+                        </button>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('skuModal').classList.remove('hidden');
+        };
+
+        window.addSkuToCalculator = function(skuId) {
+            const sku = savedSkus.find(x => x.id === skuId);
+            if (!sku) return;
+            items.push({ name: sku.name, w: sku.w, l: sku.l, h: sku.h, weight: sku.weight, qty: 1 });
+            renderItems();
+            calculateAll();
+            showToast(`➕ เพิ่ม "${sku.name}" ลงในตารางคำนวณแล้ว`);
+        };
+
+        window.deleteSku = function(skuId) {
+            savedSkus = savedSkus.filter(x => x.id !== skuId);
+            deleteSkuFromCloud(skuId);
+            renderSkuMasterTable();
+            showToast("🗑️ ลบข้อมูล SKU ออกจากคลังแล้ว", "info");
+        };
+
+        // ==========================================
+        // 8. CORE MATHEMATICAL ENGINE (LCL, AIR, TIERED)
+        // ==========================================
+        function getApplicableTierRate(tiers, quantity) {
+            if (!tiers || tiers.length === 0) return 0;
+            // สมมติ tiers เรียงจาก min น้อยไปมากแล้ว
+            let matchedRate = tiers[0].rate;
+            for (let i = 0; i < tiers.length; i++) {
+                if (quantity >= tiers[i].min) {
+                    matchedRate = tiers[i].rate;
+                } else {
+                    break;
+                }
+            }
+            return matchedRate;
+        }
+
+        window.calculateAll = function() {
+            let sumQty = 0, sumVolCm3 = 0, sumCBM = 0, sumActualWeight = 0;
+
+            items.forEach(item => {
+                const vol = (item.w * item.l * item.h) * item.qty;
+                sumVolCm3 += vol;
+                sumCBM += vol / 1000000;
+                sumActualWeight += item.weight * item.qty;
+                sumQty += item.qty;
+            });
+
+            document.getElementById('totalQty').innerText = sumQty.toLocaleString();
+            document.getElementById('totalCBM').innerText = sumCBM.toFixed(4);
+            document.getElementById('totalWeight').innerText = sumActualWeight.toFixed(2);
+
+            const container = document.getElementById('comparisonCards');
+            if (!container) return;
+
+            // รวบรวม Rate Card ทั้งหมดที่ถูกติ๊กเลือกไว้
+            const activeComparisons = [];
+            carriers.forEach(c => {
+                (c.rateCards || []).forEach(rc => {
+                    if (selectedRateCardIds.has(rc.id)) {
+                        activeComparisons.push({ carrier: c, rc });
+                    }
+                });
+            });
+
+            if (activeComparisons.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-10 text-slate-400 border-2 border-dashed border-slate-200 rounded-2xl">
+                        กรุณาติ๊กเลือก <strong>Rate Card</strong> ใน Step 1 ด้านบน อย่างน้อย 1 รายการเพื่อเปรียบเทียบราคา
+                    </div>`;
+                return;
+            }
+
+            let results = activeComparisons.map(({ carrier, rc }) => {
+                const isAir = rc.mode === 'AIR';
+                const baseCurr = rc.baseCurrency || 'THB';
+                const sym = getCurrencySymbol(baseCurr);
+
+                let baseFreightNative = 0;
+                let breakdownHtml = '';
+                let chosenBadge = '';
+
+                if (isAir) {
+                    // ----------------------------------------
+                    // สูตรคำนวณทางเครื่องบิน (AIR FREIGHT)
+                    // ----------------------------------------
+                    const divisor = rc.airDivisor || 6000;
+                    const volWeight = sumVolCm3 / divisor;
+                    const chargeableWeight = Math.max(sumActualWeight, volWeight);
+                    const isVolHigher = volWeight > sumActualWeight;
+
+                    const appliedWeightRate = rc.pricingType === 'TIERED'
+                        ? getApplicableTierRate(rc.weightTiers, chargeableWeight)
+                        : (rc.flatWeightRate || 0);
+
+                    baseFreightNative = chargeableWeight * appliedWeightRate;
+                    chosenBadge = isVolHigher 
+                        ? `ยึดน้ำหนักปริมาตร (${volWeight.toFixed(2)} kg @ ${appliedWeightRate} ${baseCurr})` 
+                        : `ยึดน้ำหนักจริง (${sumActualWeight.toFixed(2)} kg @ ${appliedWeightRate} ${baseCurr})`;
+
+                    breakdownHtml = `
+                        <div class="flex justify-between items-center ${!isVolHigher ? 'font-bold text-emerald-700 bg-emerald-100/70 px-1.5 py-1 rounded' : 'text-slate-500 px-1.5'}">
+                            <span>⚖️ น้ำหนักจริง:</span>
+                            <span>${sumActualWeight.toFixed(2)} kg</span>
+                        </div>
+                        <div class="flex justify-between items-center ${isVolHigher ? 'font-bold text-sky-700 bg-sky-100/70 px-1.5 py-1 rounded' : 'text-slate-500 px-1.5'}">
+                            <span>✈️ นน.ปริมาตร (÷${divisor}):</span>
+                            <span>${volWeight.toFixed(2)} kg</span>
+                        </div>
+                        <div class="pt-1 border-t border-slate-200 flex justify-between text-[11px] text-slate-600 px-1.5">
+                            <span>ค่าระวางพื้นฐาน (${appliedWeightRate} ${baseCurr}/kg):</span>
+                            <span class="font-bold text-slate-800">${baseFreightNative.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} ${baseCurr}</span>
+                        </div>
+                    `;
+                } else {
+                    // ----------------------------------------
+                    // สูตรคำนวณทางรถ / ทางเรือ (SEA / LAND LCL)
+                    // ----------------------------------------
+                    const appliedCbmRate = rc.pricingType === 'TIERED'
+                        ? getApplicableTierRate(rc.cbmTiers, sumCBM)
+                        : (rc.flatCbmRate || 0);
+
+                    const appliedWeightRate = rc.pricingType === 'TIERED'
+                        ? getApplicableTierRate(rc.weightTiers, sumActualWeight)
+                        : (rc.flatWeightRate || 0);
+
+                    const cbmCost = sumCBM * appliedCbmRate;
+                    const weightCost = sumActualWeight * appliedWeightRate;
+
+                    const isCbmHigher = cbmCost >= weightCost;
+                    baseFreightNative = Math.max(cbmCost, weightCost);
+                    chosenBadge = isCbmHigher 
+                        ? `ยึดฝั่งขนาด CBM (@ ${appliedCbmRate.toLocaleString()} ${baseCurr})` 
+                        : `ยึดฝั่งน้ำหนัก KG (@ ${appliedWeightRate.toLocaleString()} ${baseCurr})`;
+
+                    breakdownHtml = `
+                        <div class="flex justify-between items-center ${isCbmHigher ? 'font-bold text-blue-700 bg-blue-100/70 px-1.5 py-1 rounded' : 'text-slate-500 px-1.5'}">
+                            <span>📦 คิดตาม CBM (${appliedCbmRate} ${baseCurr}):</span>
+                            <span>${cbmCost.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${baseCurr}</span>
+                        </div>
+                        <div class="flex justify-between items-center ${!isCbmHigher ? 'font-bold text-emerald-700 bg-emerald-100/70 px-1.5 py-1 rounded' : 'text-slate-500 px-1.5'}">
+                            <span>⚖️ คิดตาม นน. (${appliedWeightRate} ${baseCurr}):</span>
+                            <span>${weightCost.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${baseCurr}</span>
+                        </div>
+                    `;
+                }
+
+                // เช็กค่าบริการขั้นต่ำ (Minimum Charge ในสกุลเงินหลักของเรท)
+                let isMinApplied = false;
+                if (baseFreightNative < (rc.minCharge || 0) && sumQty > 0) {
+                    baseFreightNative = rc.minCharge;
+                    isMinApplied = true;
+                }
+
+                // แปลงค่าระวางพื้นฐานเป็นเงินบาท (THB)
+                const freightThb = sumQty > 0 ? convertToThb(baseFreightNative, baseCurr) : 0;
+
+                // รวมค่าใช้จ่ายเสริมทั้งหมด (แปลงแต่ละรายการเป็น THB)
+                const extraItemsList = [];
+                let totalExtraThb = 0;
+
+                if (sumQty > 0) {
+                    if (rc.fixedFee > 0) {
+                        const thb = convertToThb(rc.fixedFee, baseCurr);
+                        totalExtraThb += thb;
+                        extraItemsList.push(`ค่าบริการเสริม: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (rc.chinaDelivery === 'Pick-up' && rc.chinaPickupCost > 0) {
+                        const thb = convertToThb(rc.chinaPickupCost, rc.chinaPickupCurr || 'CNY');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`Pick-up จีน: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (rc.thaiDelivery === 'door_to_door' && rc.thaiD2dCost > 0) {
+                        const thb = convertToThb(rc.thaiD2dCost, rc.thaiD2dCurr || 'THB');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`D2D ไทย: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (rc.customsFee > 0) {
+                        const thb = convertToThb(rc.customsFee, rc.customsFeeCurr || 'THB');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`ศุลกากร: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (rc.clearanceFee > 0) {
+                        const thb = convertToThb(rc.clearanceFee, rc.clearanceFeeCurr || 'THB');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`เดินพิธีการ/ใบขน: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (rc.formEFee > 0) {
+                        const thb = convertToThb(rc.formEFee, rc.formEFeeCurr || 'CNY');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`Form E: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (!isAir && rc.webRegFee > 0) {
+                        const thb = convertToThb(rc.webRegFee, rc.webRegFeeCurr || 'THB');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`ลงทะเบียนเว็บ: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (isAir && rc.airSupplierPickup > 0) {
+                        const thb = convertToThb(rc.airSupplierPickup, rc.airSupplierPickupCurr || 'CNY');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`รับของ Supplier จีน: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (isAir && rc.airInsuranceVal > 0) {
+                        const insThb = rc.airInsuranceType === 'PERCENT'
+                            ? (freightThb * (rc.airInsuranceVal / 100))
+                            : convertToThb(rc.airInsuranceVal, rc.airInsuranceCurr || 'USD');
+                        totalExtraThb += insThb;
+                        extraItemsList.push(`ประกันภัย${rc.airInsuranceType === 'PERCENT' ? ` (${rc.airInsuranceVal}%)` : ''}: ${insThb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                    if (isAir && rc.airDutyAmount > 0) {
+                        const thb = convertToThb(rc.airDutyAmount, rc.airDutyCurr || 'THB');
+                        totalExtraThb += thb;
+                        extraItemsList.push(`ภาษีขาเข้า: ${thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                    }
+                }
+
+                // ยอดก่อนคิดภาษีเปอร์เซ็นต์ตอนท้าย (Subtotal THB)
+                let subTotalThb = freightThb + totalExtraThb;
+
+                // คำนวณภาษีศุลกากรขาเข้า 10% (เฉพาะ LCL หากติ๊กเลือก)
+                let duty10Thb = 0;
+                if (!isAir && rc.lclDuty10Check && sumQty > 0) {
+                    duty10Thb = subTotalThb * 0.10;
+                    extraItemsList.push(`ภาษีขาเข้า 10%: ${duty10Thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                }
+
+                // คำนวณ VAT 7% ตอนท้าย (หากติ๊กเลือก)
+                let vat7Thb = 0;
+                if (rc.vat7Check && sumQty > 0) {
+                    vat7Thb = (subTotalThb + duty10Thb) * 0.07;
+                    extraItemsList.push(`VAT 7%: ${vat7Thb.toLocaleString(undefined, {maximumFractionDigits:2})}฿`);
+                }
+
+                const totalCost = sumQty > 0 ? (subTotalThb + duty10Thb + vat7Thb) : 0;
+                const costPerUnit = sumQty > 0 ? (totalCost / sumQty) : 0;
+
+                return {
+                    carrier,
+                    rc,
+                    baseCurr,
+                    freightThb,
+                    totalExtraThb,
+                    duty10Thb,
+                    vat7Thb,
+                    extraItemsList,
+                    totalCost,
+                    costPerUnit,
+                    isMinApplied,
+                    chosenBadge,
+                    breakdownHtml
+                };
+            });
+
+            // เรียงจากถูกที่สุดไปแพงที่สุด
+            results.sort((a, b) => a.totalCost - b.totalCost);
+
+            container.innerHTML = results.map((r, idx) => {
+                const isBest = idx === 0 && sumQty > 0;
+                const diffFromBest = idx > 0 && sumQty > 0 ? r.totalCost - results[0].totalCost : 0;
+                const isAir = r.rc.mode === 'AIR';
+
+                const chinaTag = r.rc.chinaDelivery ? `🇨🇳 ${r.rc.chinaDelivery}` : '';
+                const thaiTag = r.rc.thaiDelivery === 'door_to_door' ? '🇹🇭 D2D' : (r.rc.thaiDelivery === 'self_pickup' ? '🇹🇭 Self Pick-up' : '');
+
+                return `
+                    <div class="rounded-2xl p-4 border-2 flex flex-col justify-between transition ${isBest ? 'border-emerald-500 bg-emerald-50/30 shadow-md' : 'border-slate-200 bg-white'}">
+                        <div>
+                            <div class="flex justify-between items-start gap-1">
+                                <span class="text-xs font-bold px-2.5 py-0.5 rounded-lg ${isBest ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-600'}">
+                                    ${isBest ? '🏆 คุ้มค่าที่สุด' : `อันดับ ${idx + 1}`}
+                                </span>
+                                ${diffFromBest > 0 ? `<span class="text-xs text-red-500 font-semibold">+${diffFromBest.toLocaleString(undefined, {maximumFractionDigits:0})} ฿</span>` : ''}
+                            </div>
+
+                            <div class="mt-2.5">
+                                <div class="text-xs font-bold text-emerald-700">${r.carrier.name}</div>
+                                <h3 class="font-bold text-slate-800 text-base leading-snug">${r.rc.name}</h3>
+                            </div>
+
+                            <div class="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded-md font-bold ${isAir ? 'bg-sky-100 text-sky-800' : 'bg-blue-100 text-blue-800'}">
+                                    ${isAir ? '✈️ เครื่องบิน' : '🚢/🚚 รถ/เรือ'}
+                                </span>
+                                <span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md font-bold">${r.baseCurr}</span>
+                                ${r.rc.transitDays ? `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200">⏱️ ${r.rc.transitDays}</span>` : ''}
+                                ${chinaTag ? `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200">${chinaTag}</span>` : ''}
+                                ${thaiTag ? `<span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md border border-slate-200">${thaiTag}</span>` : ''}
+                                ${r.rc.incoterms ? `<span class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md border border-indigo-200 font-semibold">${r.rc.incoterms}</span>` : ''}
+                            </div>
+
+                            <!-- Breakdown -->
+                            <div class="mt-3 space-y-1.5 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+                                ${r.breakdownHtml}
+                                ${r.baseCurr !== 'THB' && sumQty > 0 ? `
+                                    <div class="pt-1 border-t border-slate-200 flex justify-between text-[11px] text-amber-800 font-semibold px-1.5">
+                                        <span>แปลงค่าระวางเป็นบาท:</span>
+                                        <span>${r.freightThb.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2})} ฿</span>
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- รายละเอียดค่าใช้จ่ายเพิ่มเติมและภาษีที่ถูกบวกเพิ่ม -->
+                            ${r.extraItemsList.length > 0 ? `
+                                <div class="mt-2 p-2 bg-slate-50/80 rounded-lg border border-slate-200/70 text-[11px] text-slate-600 space-y-0.5">
+                                    <div class="font-bold text-slate-700">🧾 ค่าใช้จ่ายและภาษีเพิ่มเติม:</div>
+                                    <div class="flex flex-wrap gap-x-2 gap-y-0.5">
+                                        ${r.extraItemsList.map(item => `<span>• ${item}</span>`).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+
+                            <div class="flex flex-wrap gap-1 mt-2">
+                                ${r.isMinApplied 
+                                    ? `<span class="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">ติดขั้นต่ำ (${(r.rc.minCharge || 0).toLocaleString()} ${r.baseCurr})</span>` 
+                                    : `<span class="text-[11px] font-medium bg-slate-100 text-slate-700 px-2 py-0.5 rounded-md">${r.chosenBadge}</span>`
+                                }
+                            </div>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-slate-200">
+                            <div class="text-2xl font-bold ${isBest ? 'text-emerald-700' : 'text-slate-800'}">
+                                ${r.totalCost.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} <span class="text-sm font-normal">บาท (THB)</span>
+                            </div>
+                            <div class="text-xs text-slate-500 mt-1">
+                                เฉลี่ยกล่องละ: <span class="font-semibold text-slate-700">${r.costPerUnit.toFixed(2)} บาท</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        // Initialize App
+        window.onload = function() {
+            initStorage();
+            fetchLiveExchangeRates(false);
+        };
+    </script>
+</body>
+</html>
