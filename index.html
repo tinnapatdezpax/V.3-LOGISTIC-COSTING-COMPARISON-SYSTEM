@@ -10,11 +10,14 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Gun.js Decentralized Real-time Sync Engine (Zero-Config P2P for GitHub Pages) -->
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
     <style>
         body { 
             font-family: 'Sarabun', 'Inter', sans-serif; 
             background-color: #f8fafc; 
         }
+        /* Custom Scrollbar */
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
@@ -67,29 +70,16 @@
                     <button onclick="copyTeamShareLink()" title="คัดลอกลิงก์ห้องทำงานนี้ส่งให้ทีม เพื่อใช้ข้อมูลเดียวกันทันที" class="text-xs px-3 py-1.5 rounded-full bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 transition font-semibold">
                         <i data-lucide="share-2" class="w-3.5 h-3.5"></i> แชร์ลิงก์ทีม
                     </button>
-                    <button onclick="openCloudConfigModal()" id="cloudStatusBadge" title="คลิกเพื่อตั้งค่าการเชื่อมต่อฐานข้อมูลกลางของทีม" class="text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1.5 transition">
-                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> กำลังตรวจสอบระบบซิงก์...
+                    <button onclick="openCloudConfigModal()" id="cloudStatusBadge" title="คลิกเพื่อดูข้อมูลห้องทำงาน / Export-Import" class="text-xs px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center gap-1.5 transition">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> กำลังเชื่อมต่อห้องทีม...
                     </button>
-                    <button onclick="openCloudConfigModal()" title="จัดการฐานข้อมูล / Export-Import" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                    <button onclick="openCloudConfigModal()" title="จัดการห้องทำงาน / Export-Import" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
                         <i data-lucide="database" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
         </div>
     </header>
-
-    <!-- Banner แจ้งเตือนเมื่อเปิดบน GitHub Pages โดยยังไม่ได้ตั้งค่าฐานข้อมูลกลาง -->
-    <div id="githubSetupBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5">
-        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-amber-900">
-            <div class="flex items-center gap-2">
-                <span class="text-base">⚠️</span>
-                <span><strong>โหมดใช้งานส่วนตัว (Local):</strong> ตอนนี้ข้อมูลถูกบันทึกเฉพาะในเครื่องนี้ หากต้องการให้ทุกคนที่เปิดลิงก์ GitHub เห็นและแก้ไขข้อมูลเดียวกันแบบ Real-time กรุณาเชื่อมต่อฐานข้อมูลกลาง</span>
-            </div>
-            <button onclick="openCloudConfigModal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg font-bold whitespace-nowrap transition shadow-sm">
-                ⚙️ ตั้งค่าแชร์ข้อมูลให้ทีม (1 นาที)
-            </button>
-        </div>
-    </div>
 
     <!-- Toast Notification -->
     <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -98,7 +88,7 @@
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
 
         <!-- ===================================================================== -->
-        <!-- TAB 1: CALCULATOR & COMPARISON                                        -->
+        <!-- TAB 1: CALCULATOR & COMPARISON (หน้าหลักสำหรับทีม Supply)               -->
         <!-- ===================================================================== -->
         <div id="tab-calculator" class="space-y-6">
             
@@ -106,7 +96,12 @@
             <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
                 <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-4 border-b border-slate-100">
                     <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Step 1</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Step 1</span>
+                            <span id="liveSyncIndicator" class="hidden text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> ซิงก์ข้อมูลร่วมกันแบบ Real-time
+                            </span>
+                        </div>
                         <h2 class="text-lg font-bold text-slate-800 mt-1.5">เลือกเมืองต้นทาง และ บริษัทขนส่งที่ต้องการเปรียบเทียบ</h2>
                         <p class="text-xs text-slate-500">เลือกเมืองต้นทาง ระบบจะดึงบริษัทขนส่งและ Rate Card ทั้งหมดของเมืองนั้นมาให้เลือกเทียบทันที</p>
                     </div>
@@ -178,10 +173,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
                     <div>
                         <span class="text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">Step 2</span>
-                        <h2 class="text-lg font-bold text-slate-800 mt-1.5 flex items-center gap-2">
-                            รายการสินค้าที่จะจัดส่ง (Shipment Items)
-                            <span id="liveSyncIndicator" class="hidden text-[11px] font-semibold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">● ซิงก์กับทีมอัตโนมัติ</span>
-                        </h2>
+                        <h2 class="text-lg font-bold text-slate-800 mt-1.5">รายการสินค้าที่จะจัดส่ง (Shipment Items)</h2>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                         <button onclick="openSkuModal()" class="flex-1 sm:flex-none bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5">
@@ -243,13 +235,13 @@
         </div>
 
         <!-- ===================================================================== -->
-        <!-- TAB 2: CARRIER DIRECTORY & TIERED RATE CARDS                          -->
+        <!-- TAB 2: CARRIER DIRECTORY & TIERED RATE CARDS (จัดการข้อมูลขนส่ง)       -->
         <!-- ===================================================================== -->
         <div id="tab-carriers" class="hidden space-y-6">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
                 <div>
                     <h2 class="text-xl font-bold text-slate-800">🏢 คลังข้อมูลบริษัทขนส่ง (Carrier Directory & Rate Cards)</h2>
-                    <p class="text-xs text-slate-500 mt-1">บันทึกข้อมูลติดต่อ เมืองต้นทาง และสร้าง Rate Card แบบเรทปกติหรือขั้นบันได (Tiered Pricing) ซิงก์ข้อมูลให้ทีมอัตโนมัติ</p>
+                    <p class="text-xs text-slate-500 mt-1">บันทึกข้อมูลติดต่อ เมืองต้นทาง และสร้าง Rate Card แบบเรทปกติหรือขั้นบันได (Tiered Pricing) ซิงก์ให้ทีมใช้งานร่วมกันทันที</p>
                 </div>
                 <button onclick="openCarrierModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm flex items-center gap-2 whitespace-nowrap">
                     <i data-lucide="plus-circle" class="w-4 h-4"></i> เพิ่มบริษัทขนส่งใหม่
@@ -263,17 +255,17 @@
         </div>
 
         <!-- ===================================================================== -->
-        <!-- TAB 3: SKU & SHIPMENT HISTORY                                         -->
+        <!-- TAB 3: SKU & SHIPMENT HISTORY (คลังประวัติ SKU สินค้า)                  -->
         <!-- ===================================================================== -->
         <div id="tab-skus" class="hidden space-y-6">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
                 <div>
                     <h2 class="text-xl font-bold text-slate-800">📦 คลังข้อมูลขนาดสินค้า (Saved SKU Master)</h2>
-                    <p class="text-xs text-slate-500 mt-1">บันทึกขนาด กว้าง x ยาว x สูง และน้ำหนักของสินค้าแต่ละ SKU เพื่อดึงไปคำนวณได้ทันทีและแชร์ให้ทีมใช้งานร่วมกัน</p>
+                    <p class="text-xs text-slate-500 mt-1">บันทึกขนาด กว้าง x ยาว x สูง และน้ำหนักของสินค้าแต่ละ SKU เพื่อดึงไปคำนวณได้ทันทีไม่ต้องวัดใหม่ (ซิงก์ร่วมกันทั้งทีม)</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button onclick="openAddSkuMasterModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm flex items-center gap-2">
-                        <i data-lucide="plus" class="w-4 h-4"></i> เพิ่ม SKU ใหม่เข้าคลัง
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> เพิ่ม SKU ใหม่เข้าคลัง
                     </button>
                     <button onclick="saveAllCurrentItemsToSku()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold transition shadow-sm flex items-center gap-2">
                         <i data-lucide="save" class="w-4 h-4"></i> บันทึกรายการในหน้าคำนวณลงคลัง
@@ -344,6 +336,7 @@
                     </div>
                 </div>
 
+                <!-- เมืองต้นทาง (เพิ่มได้มากกว่า 1 เมือง) -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">เมืองต้นทางที่ให้บริการ (Origin Cities) <span class="text-red-500">*</span></label>
                     <p class="text-[11px] text-slate-500 mb-2">พิมพ์ชื่อเมืองแล้วกด Enter หรือกดปุ่มเพิ่ม (สามารถใส่ได้หลายเมือง เช่น กวางโจว, เซินเจิ้น, อี้อู)</p>
@@ -351,7 +344,9 @@
                         <input type="text" id="originCityInput" placeholder="พิมพ์ชื่อเมืองต้นทาง..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addOriginCityTag();}" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
                         <button type="button" onclick="addOriginCityTag()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">เพิ่มเมือง</button>
                     </div>
-                    <div id="originCitiesContainer" class="flex flex-wrap gap-2 mt-2.5 min-h-[32px] p-2 bg-slate-50 rounded-xl border border-slate-200"></div>
+                    <div id="originCitiesContainer" class="flex flex-wrap gap-2 mt-2.5 min-h-[32px] p-2 bg-slate-50 rounded-xl border border-slate-200">
+                        <!-- City Tags -->
+                    </div>
                 </div>
 
                 <div>
@@ -368,7 +363,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 2: สร้าง / แก้ไข RATE CARD                                       -->
+    <!-- MODAL 2: สร้าง / แก้ไข RATE CARD (รองรับทั้ง รถ/เรือ, เครื่องบิน, ขั้นบันได) -->
     <!-- ===================================================================== -->
     <div id="rateCardModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-xl border border-slate-200">
@@ -384,6 +379,7 @@
                 <input type="hidden" id="rcCarrierId">
                 <input type="hidden" id="rcId">
 
+                <!-- ข้อมูลทั่วไปของ Rate Card -->
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อ Rate Card / เส้นทาง <span class="text-red-500">*</span></label>
@@ -403,6 +399,7 @@
                     </div>
                 </div>
 
+                <!-- เลือกรูปแบบการขนส่ง (รถ/เรือ vs เครื่องบิน) -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-2">1. ประเภทการขนส่งและสูตรคำนวณ (Transport Mode)</label>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -423,6 +420,7 @@
                     </div>
                 </div>
 
+                <!-- ตัวหาร Air Freight (แสดงเฉพาะเมื่อเลือกเครื่องบิน) -->
                 <div id="airDivisorBox" class="hidden bg-sky-50 p-4 rounded-xl border border-sky-200">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
@@ -440,6 +438,7 @@
                     </div>
                 </div>
 
+                <!-- เลือกรูปแบบเรทราคา (Flat Rate vs Tiered Pricing) -->
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-2">2. โครงสร้างราคา (Pricing Structure)</label>
                     <div class="flex gap-3">
@@ -454,6 +453,7 @@
                     </div>
                 </div>
 
+                <!-- กรณี FLAT RATE -->
                 <div id="flatRateInputs" class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                     <div id="flatCbmField">
                         <label class="block text-xs font-bold text-blue-800 mb-1">เรทราคาต่อ CBM (<span class="rc-curr-unit">THB</span> / คิว)</label>
@@ -465,6 +465,7 @@
                     </div>
                 </div>
 
+                <!-- กรณี TIERED RATE (ขั้นบันไดอิสระ) -->
                 <div id="tieredRateInputs" class="hidden space-y-4">
                     <div id="tieredCbmSection" class="bg-blue-50/50 p-4 rounded-xl border border-blue-200">
                         <div class="flex justify-between items-center mb-2">
@@ -485,6 +486,7 @@
                     </div>
                 </div>
 
+                <!-- ค่าขั้นต่ำ & ค่าธรรมเนียมเพิ่มเติมพื้นฐาน -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">ค่าขนส่งขั้นต่ำต่อบิล (Minimum Charge - <span class="rc-curr-unit">THB</span>)</label>
@@ -496,6 +498,7 @@
                     </div>
                 </div>
 
+                <!-- 3. เงื่อนไขการจัดส่งและค่าใช้จ่ายอื่นๆ -->
                 <div class="pt-4 border-t-2 border-slate-200 space-y-4">
                     <div class="flex items-center justify-between">
                         <h4 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
@@ -504,6 +507,7 @@
                         <span class="text-[11px] text-slate-500">เลือกสกุลเงินได้อิสระ ระบบจะแปลงเป็นบาท (THB) รวมในยอดสุทธิ</span>
                     </div>
 
+                    <!-- 3.1 รูปแบบการเข้ารับ-จัดส่ง ต้นทางจีน -->
                     <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <label class="text-xs font-bold text-slate-700">🇨🇳 รูปแบบการเข้ารับ-จัดส่ง ต้นทางจีน <span class="text-red-500">*</span></label>
@@ -542,6 +546,7 @@
                         </div>
                     </div>
 
+                    <!-- 3.2 รูปแบบการเข้ารับ-จัดส่ง เมื่อสินค้าถึงไทย -->
                     <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2.5">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                             <label class="text-xs font-bold text-slate-700">🇹🇭 รูปแบบการรับ-ส่ง เมื่อสินค้าถึงไทย</label>
@@ -570,6 +575,7 @@
                         </div>
                     </div>
 
+                    <!-- 3.3 รายการค่าธรรมเนียมศุลกากร & เอกสาร -->
                     <div class="grid grid-cols-1 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                             <div class="sm:col-span-4">
@@ -672,6 +678,7 @@
                         </div>
                     </div>
 
+                    <!-- 3.4 ภาษีศุลกากรขาเข้า & ภาษีมูลค่าเพิ่ม VAT 7% -->
                     <div class="bg-amber-50/50 p-3.5 rounded-xl border border-amber-200 space-y-3">
                         <div class="text-xs font-bold text-amber-900">🏛️ ภาษีศุลกากรขาเข้า และ ภาษีมูลค่าเพิ่ม (คำนวณบวกเพิ่มตอนท้าย)</div>
                         
@@ -717,6 +724,7 @@
                         </div>
                     </div>
 
+                    <!-- 3.5 Incoterms และ หมายเหตุอื่นๆ -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">เงื่อนไขการส่งมอบ / Incoterms</label>
@@ -747,27 +755,29 @@
                 <button onclick="closeModal('skuModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <div class="p-5">
-                <div id="skuQuickPickList" class="space-y-2"></div>
+                <div id="skuQuickPickList" class="space-y-2">
+                    <!-- Dynamic SKU Items -->
+                </div>
             </div>
         </div>
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 3.5: เพิ่ม / แก้ไข SKU ในคลังโดยตรง                             -->
+    <!-- MODAL 3B: เพิ่ม / แก้ไข SKU ในคลังโดยตรง (Add / Edit SKU Master)        -->
     <!-- ===================================================================== -->
     <div id="skuFormModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200">
             <div class="p-5 border-b border-slate-100 flex justify-between items-center">
-                <h3 id="skuFormModalTitle" class="text-lg font-bold text-slate-800">เพิ่ม / แก้ไขข้อมูล SKU สินค้า</h3>
+                <h3 id="skuFormModalTitle" class="text-lg font-bold text-slate-800">เพิ่ม SKU ใหม่เข้าคลัง</h3>
                 <button onclick="closeModal('skuFormModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
             <form onsubmit="saveSkuFromModal(event)" class="p-5 space-y-4">
                 <input type="hidden" id="editSkuId">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อสินค้า / รหัส SKU <span class="text-red-500">*</span></label>
-                    <input type="text" id="mSkuName" required placeholder="เช่น กล่องกระดาษลูกฟูก A (SKU-001)" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
+                    <input type="text" id="mSkuName" required placeholder="เช่น SKU-001 กล่องบรรจุภัณฑ์" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500">
                 </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="grid grid-cols-3 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">กว้าง (cm)</label>
                         <input type="number" step="0.1" min="0" id="mSkuW" required value="30" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right">
@@ -780,10 +790,10 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1">สูง (cm)</label>
                         <input type="number" step="0.1" min="0" id="mSkuH" required value="30" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right">
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">นน./กล่อง (kg)</label>
-                        <input type="number" step="0.01" min="0" id="mSkuWeight" required value="5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right font-bold text-emerald-700">
-                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">น้ำหนักต่อกล่อง (kg)</label>
+                    <input type="number" step="0.01" min="0" id="mSkuWeight" required value="5" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right">
                 </div>
                 <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
                     <button type="button" onclick="closeModal('skuFormModal')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">ยกเลิก</button>
@@ -794,14 +804,14 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- MODAL 4: ตั้งค่าฐานข้อมูลสำหรับ GitHub Pages (Team Real-time Sync)     -->
+    <!-- MODAL 4: ห้องทำงานทีม & สำรองข้อมูล (Zero-Config Team Workspace)       -->
     <!-- ===================================================================== -->
     <div id="cloudConfigModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-40 hidden flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200">
             <div class="p-5 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white z-10">
                 <div class="flex items-center gap-2">
                     <i data-lucide="users" class="w-5 h-5 text-emerald-600"></i>
-                    <h3 class="text-lg font-bold text-slate-800">ตั้งค่าซิงก์ข้อมูลทีมแบบ Real-time (GitHub Pages)</h3>
+                    <h3 class="text-lg font-bold text-slate-800">ห้องทำงานร่วมกันของทีม (Zero-Config Real-time Sync)</h3>
                 </div>
                 <button onclick="closeModal('cloudConfigModal')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
             </div>
@@ -809,11 +819,9 @@
             <div class="p-5 space-y-5">
                 <!-- ส่วนที่ 1: แชร์ลิงก์ห้องทำงานให้ทีม (Magic Share Link) -->
                 <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200 space-y-3">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <h4 class="font-bold text-sm text-emerald-900">1. ลิงก์เชิญทีมเข้าใช้งานร่วมกัน (One-Click Team Link)</h4>
-                            <p class="text-xs text-emerald-700 mt-0.5">เมื่อเชื่อมต่อฐานข้อมูลกลางแล้ว กดคัดลอกลิงก์นี้ส่งใน Line/Teams ให้เพื่อนร่วมงานเปิดใช้งาน ข้อมูล SKU, บริษัทขนส่ง, Rate Card และรายการคำนวณจะตรงกันทุกคนทันที</p>
-                        </div>
+                    <div>
+                        <h4 class="font-bold text-sm text-emerald-900">✅ พร้อมใช้งานร่วมกันทันทีโดยไม่ต้องตั้งค่าใดๆ!</h4>
+                        <p class="text-xs text-emerald-700 mt-1">ระบบผูกฐานข้อมูลแบบ Real-time เข้ากับลิงก์นี้โดยอัตโนมัติ เพียงส่งลิงก์ GitHub Pages ของคุณให้ทีม ทุกคนจะเห็นและแก้ไขข้อมูลบริษัทขนส่ง, Rate Card, คลัง SKU และรายการคำนวณพร้อมกันทันที</p>
                     </div>
                     <div class="flex gap-2">
                         <input type="text" id="shareableTeamUrlInput" readonly class="flex-1 border border-emerald-300 rounded-xl px-3 py-2 text-xs font-mono bg-white text-slate-700">
@@ -823,27 +831,16 @@
                     </div>
                 </div>
 
-                <!-- ส่วนที่ 2: เชื่อมต่อ Firebase Real-time Sync สำหรับทีม -->
+                <!-- ส่วนที่ 2: เปลี่ยนชื่อห้องทำงาน (กรณีต้องการแยกห้องหลายทีม) -->
                 <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                     <div>
-                        <h4 class="font-bold text-sm text-slate-800">2. ตั้งค่าฐานข้อมูลกลางออนไลน์ (Firebase Firestore)</h4>
-                        <p class="text-xs text-slate-600 mt-0.5">นำ <code>firebaseConfig</code> จากโปรเจกต์ Firebase (ฟรี) มาวางด้านล่าง เพื่อเปิดใช้งานระบบฐานข้อมูลกลางร่วมกันบน GitHub Pages</p>
+                        <h4 class="font-bold text-sm text-slate-800">เปลี่ยนชื่อห้องทำงาน (ไม่บังคับ)</h4>
+                        <p class="text-xs text-slate-600 mt-0.5">ค่าเริ่มต้นระบบจะสร้างห้องอัตโนมัติตามลิงก์ GitHub ของคุณ แต่หากต้องการแยกห้องย่อย (เช่น ทีมนำเข้า A / ทีมนำเข้า B) สามารถเปลี่ยนชื่อด้านล่างได้</p>
                     </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">ชื่อห้องทำงานของทีม (Team Workspace ID)</label>
-                        <input type="text" id="customWorkspaceId" placeholder="เช่น my-company-supply-team" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white font-mono focus:outline-none focus:border-emerald-500">
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Firebase Config (วางโค้ด JSON จาก Firebase Console)</label>
-                        <textarea id="customFirebaseConfigInput" rows="5" placeholder='{"apiKey": "AIzaSy...", "authDomain": "...", "projectId": "...", "storageBucket": "...", "messagingSenderId": "...", "appId": "..."}' class="w-full border border-slate-300 rounded-xl p-3 text-xs font-mono bg-white focus:outline-none focus:border-emerald-500"></textarea>
-                    </div>
-
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <button type="button" onclick="clearCustomFirebaseConfig()" class="text-xs text-red-600 hover:underline">ล้างการตั้งค่า Cloud (กลับใช้โหมด Local)</button>
-                        <button type="button" onclick="saveCustomFirebaseConfig()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-sm">
-                            บันทึกและเชื่อมต่อ Cloud
+                    <div class="flex gap-2">
+                        <input type="text" id="customWorkspaceId" placeholder="เช่น team-import-main" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white font-mono focus:outline-none focus:border-emerald-500">
+                        <button type="button" onclick="switchTeamWorkspace()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold">
+                            สลับห้อง
                         </button>
                     </div>
                 </div>
@@ -851,8 +848,8 @@
                 <!-- ส่วนที่ 3: Export / Import ไฟล์ JSON -->
                 <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
                     <div>
-                        <h4 class="font-bold text-sm text-slate-800">3. สำรองข้อมูลเป็นไฟล์ (.JSON)</h4>
-                        <p class="text-xs text-slate-500 mt-0.5">ส่งออกข้อมูลทั้งหมดเป็นไฟล์สำรอง หรือนำเข้าข้อมูลจากไฟล์</p>
+                        <h4 class="font-bold text-sm text-slate-800">สำรองข้อมูลเป็นไฟล์ (.JSON)</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">ส่งออกข้อมูลทั้งหมดเก็บไว้เป็นไฟล์สำรอง หรือนำเข้าข้อมูลจากไฟล์เดิม</p>
                     </div>
                     <div class="flex flex-wrap gap-2 pt-1">
                         <button onclick="exportAllDataJson()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
@@ -869,19 +866,9 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- JAVASCRIPT & FIREBASE REAL-TIME COLLABORATION ENGINE                  -->
+    <!-- JAVASCRIPT & ZERO-CONFIG REAL-TIME COLLABORATION ENGINE               -->
     <!-- ===================================================================== -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // ==========================================
-        // 0. OPTIONAL: ใส่ค่า FIREBASE CONFIG ถาวรตรงนี้หากต้องการให้ทุกคนบน GitHub เชื่อมต่ออัตโนมัติโดยไม่ต้องตั้งค่าเอง
-        // ==========================================
-        const HARDCODED_GITHUB_FIREBASE_CONFIG = null; 
-        // ตัวอย่าง: const HARDCODED_GITHUB_FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", storageBucket: "...", messagingSenderId: "...", appId: "..." };
-
+    <script>
         // ==========================================
         // 1. INITIAL STATE & SAMPLE DATA
         // ==========================================
@@ -985,38 +972,25 @@
             lastUpdated: null
         };
 
-        // Firebase & Real-time Collaboration State
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let activeWorkspaceId = 'freightpro-team-main';
+        // Zero-Config Real-time P2P Sync Engine (Gun.js)
+        let gun = null;
+        let roomNode = null;
+        const clientSessionId = 'user_' + Math.random().toString(36).substring(2, 10);
+        let activeWorkspaceId = 'default';
         let isApplyingRemoteUpdate = false;
         let syncItemsTimer = null;
 
-        // ตรวจสอบพารามิเตอร์จาก URL (?ws=... & ?cfg=...) เพื่อให้เพื่อนร่วมงานกดลิงก์เดียวแล้วซิงก์ทันที
-        function parseMagicLinkParams() {
-            try {
-                const params = new URLSearchParams(window.location.search);
-                const wsParam = params.get('ws');
-                const cfgParam = params.get('cfg');
-
-                if (wsParam) {
-                    activeWorkspaceId = wsParam.trim();
-                    localStorage.setItem('fp_workspace_id', activeWorkspaceId);
-                } else {
-                    activeWorkspaceId = localStorage.getItem('fp_workspace_id') || (typeof __app_id !== 'undefined' ? __app_id : 'freightpro-team-main');
-                }
-
-                if (cfgParam) {
-                    const decodedJson = decodeURIComponent(escape(atob(cfgParam)));
-                    const parsed = JSON.parse(decodedJson);
-                    if (parsed && parsed.apiKey && parsed.projectId) {
-                        localStorage.setItem('fp_custom_firebase_config', JSON.stringify(parsed));
-                    }
-                }
-            } catch (e) {
-                console.warn("Magic link parse skipped:", e);
+        function resolveAutoWorkspaceId() {
+            const params = new URLSearchParams(window.location.search);
+            const wsParam = params.get('ws');
+            if (wsParam && wsParam.trim()) {
+                return wsParam.trim();
             }
+            const hostPath = (window.location.hostname + window.location.pathname)
+                .replace(/[^a-zA-Z0-9_-]/g, '_')
+                .replace(/_+/g, '_')
+                .replace(/^_|_$/g, '');
+            return hostPath || 'freightpro_global_team_room';
         }
 
         // ==========================================
@@ -1024,6 +998,7 @@
         // ==========================================
         window.showToast = function(msg, type = 'success') {
             const container = document.getElementById('toastContainer');
+            if (!container) return;
             const toast = document.createElement('div');
             const colors = type === 'error' 
                 ? 'bg-red-600 text-white' 
@@ -1038,7 +1013,8 @@
         };
 
         window.closeModal = function(modalId) {
-            document.getElementById(modalId).classList.add('hidden');
+            const el = document.getElementById(modalId);
+            if (el) el.classList.add('hidden');
         };
 
         // ==========================================
@@ -1046,16 +1022,20 @@
         // ==========================================
         window.switchTab = function(tabName) {
             ['calculator', 'carriers', 'skus'].forEach(t => {
-                document.getElementById(`tab-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`)?.classList.add('hidden');
                 const btn = document.getElementById(`nav-${t}`);
-                btn.classList.remove('bg-emerald-600', 'text-white', 'font-semibold');
-                btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'font-medium');
+                if (btn) {
+                    btn.classList.remove('bg-emerald-600', 'text-white', 'font-semibold');
+                    btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'font-medium');
+                }
             });
 
-            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabName}`)?.classList.remove('hidden');
             const activeBtn = document.getElementById(`nav-${tabName}`);
-            activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'font-medium');
-            activeBtn.classList.add('bg-emerald-600', 'text-white', 'font-semibold');
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'font-medium');
+                activeBtn.classList.add('bg-emerald-600', 'text-white', 'font-semibold');
+            }
 
             if (tabName === 'carriers') renderCarrierDirectory();
             if (tabName === 'skus') renderSkuMasterTable();
@@ -1064,73 +1044,58 @@
                 renderSelectableRateCards();
                 calculateAll();
             }
-            lucide.createIcons();
+            if (window.lucide) lucide.createIcons();
         };
 
         // ==========================================
-        // 4. REAL-TIME CLOUD SYNC ENGINE (FIRESTORE)
+        // 4. ZERO-CONFIG REAL-TIME TEAM SYNC ENGINE
         // ==========================================
-        async function initStorage() {
-            parseMagicLinkParams();
-
-            const badgeDesk = document.getElementById('cloudStatusBadge');
-            const badgeMob = document.getElementById('cloudStatusBadgeMobile');
-            const banner = document.getElementById('githubSetupBanner');
-            
+        function initStorage() {
+            activeWorkspaceId = resolveAutoWorkspaceId();
             loadFromLocalStorage();
             refreshAllUI();
 
+            const badgeDesk = document.getElementById('cloudStatusBadge');
+            const badgeMob = document.getElementById('cloudStatusBadgeMobile');
+
             try {
-                const userSavedConfig = localStorage.getItem('fp_custom_firebase_config');
-                let rawConfig = null;
-
-                if (HARDCODED_GITHUB_FIREBASE_CONFIG && HARDCODED_GITHUB_FIREBASE_CONFIG.apiKey) {
-                    rawConfig = HARDCODED_GITHUB_FIREBASE_CONFIG;
-                } else if (userSavedConfig) {
-                    rawConfig = JSON.parse(userSavedConfig);
-                } else if (typeof __firebase_config !== 'undefined') {
-                    rawConfig = JSON.parse(__firebase_config);
+                if (typeof Gun === 'undefined') {
+                    throw new Error("Gun library not loaded");
                 }
-
-                if (!rawConfig || !rawConfig.apiKey) {
-                    throw new Error("Local mode active");
-                }
-
-                const app = initializeApp(rawConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !userSavedConfig && !HARDCODED_GITHUB_FIREBASE_CONFIG) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                onAuthStateChanged(auth, (user) => {
-                    currentUser = user;
-                    if (user) {
-                        const onlineHtml = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Live Team Sync: ${activeWorkspaceId}`;
-                        if (badgeDesk) badgeDesk.innerHTML = onlineHtml;
-                        if (badgeMob) badgeMob.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Live Sync`;
-                        if (banner) banner.classList.add('hidden');
-                        document.getElementById('liveSyncIndicator')?.classList.remove('hidden');
-                        subscribeCloudData();
-                    }
+                gun = Gun({
+                    peers: [
+                        'https://gun-manhattan.herokuapp.com/gun',
+                        'https://peer.wallie.io/gun',
+                        'https://gundb-relay-mlccl.ondigitalocean.app/gun'
+                    ],
+                    localStorage: false
                 });
+
+                roomNode = gun.get('freightpro_v2_p2p_room').get(activeWorkspaceId);
+
+                if (badgeDesk) {
+                    badgeDesk.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span> Live Team Sync (พร้อมใช้งาน)`;
+                }
+                if (badgeMob) {
+                    badgeMob.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Live Sync`;
+                }
+                document.getElementById('liveSyncIndicator')?.classList.remove('hidden');
+
+                subscribeRealtimeRoom();
             } catch (e) {
-                const offlineHtml = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> โหมดส่วนตัว (ตั้งค่าซิงก์ทีม)`;
-                if (badgeDesk) badgeDesk.innerHTML = offlineHtml;
+                console.warn("P2P fallback to local:", e);
+                if (badgeDesk) badgeDesk.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> โหมดออฟไลน์ (Local)`;
                 if (badgeMob) badgeMob.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Local`;
-                if (banner) banner.classList.remove('hidden');
             }
         }
 
         function loadFromLocalStorage() {
+            const storagePrefix = `fp_${activeWorkspaceId}_`;
             try {
-                const c = localStorage.getItem('fp_carriers_v1');
-                const s = localStorage.getItem('fp_skus_v1');
-                const savedItems = localStorage.getItem('fp_current_items_v1');
-                const savedSelectedIds = localStorage.getItem('fp_selected_rates_v1');
+                const c = localStorage.getItem(storagePrefix + 'carriers');
+                const s = localStorage.getItem(storagePrefix + 'skus');
+                const savedItems = localStorage.getItem(storagePrefix + 'items');
+                const savedSelectedIds = localStorage.getItem(storagePrefix + 'selected_rates');
                 const savedFx = localStorage.getItem('fp_exchange_rates_v1');
 
                 carriers = c ? JSON.parse(c) : JSON.parse(JSON.stringify(defaultCarriersData));
@@ -1148,150 +1113,127 @@
         }
 
         function saveToLocalStorage() {
+            const storagePrefix = `fp_${activeWorkspaceId}_`;
             try {
-                localStorage.setItem('fp_carriers_v1', JSON.stringify(carriers));
-                localStorage.setItem('fp_skus_v1', JSON.stringify(savedSkus));
-                localStorage.setItem('fp_current_items_v1', JSON.stringify(items));
-                localStorage.setItem('fp_selected_rates_v1', JSON.stringify(Array.from(selectedRateCardIds)));
+                localStorage.setItem(storagePrefix + 'carriers', JSON.stringify(carriers));
+                localStorage.setItem(storagePrefix + 'skus', JSON.stringify(savedSkus));
+                localStorage.setItem(storagePrefix + 'items', JSON.stringify(items));
+                localStorage.setItem(storagePrefix + 'selected_rates', JSON.stringify(Array.from(selectedRateCardIds)));
                 localStorage.setItem('fp_exchange_rates_v1', JSON.stringify(exchangeRates));
             } catch (e) {}
         }
 
-        function subscribeCloudData() {
-            if (!db || !currentUser) return;
+        let lastCarriersTs = 0;
+        let lastSkusTs = 0;
+        let lastCalcTs = 0;
 
-            // 1. Real-time Sync: บริษัทขนส่งและ Rate Cards
-            const carriersRef = collection(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'carriers');
-            onSnapshot(carriersRef, (snap) => {
-                if (!snap.empty) {
-                    isApplyingRemoteUpdate = true;
-                    const remoteCarriers = [];
-                    snap.forEach(d => remoteCarriers.push(d.data()));
-                    // เรียงตามชื่อหรือเวลาสร้างให้คงที่
-                    remoteCarriers.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'th'));
-                    carriers = remoteCarriers;
-                    saveToLocalStorage();
-                    refreshAllUI();
-                    isApplyingRemoteUpdate = false;
-                } else {
-                    carriers.forEach(c => syncCarrierToCloud(c));
-                }
-            }, (err) => console.error("Carriers sync error:", err));
+        function subscribeRealtimeRoom() {
+            if (!roomNode) return;
 
-            // 2. Real-time Sync: คลังข้อมูล SKU สินค้า
-            const skusRef = collection(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'skus');
-            onSnapshot(skusRef, (snap) => {
-                if (!snap.empty) {
-                    isApplyingRemoteUpdate = true;
-                    const remoteSkus = [];
-                    snap.forEach(d => remoteSkus.push(d.data()));
-                    remoteSkus.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-                    savedSkus = remoteSkus;
-                    saveToLocalStorage();
-                    renderSkuMasterTable();
-                    isApplyingRemoteUpdate = false;
-                } else {
-                    savedSkus.forEach(s => syncSkuToCloud(s));
-                }
-            }, (err) => console.error("SKU sync error:", err));
-
-            // 3. Real-time Sync: ตารางรายการสินค้าที่กำลังคำนวณร่วมกัน & เรทที่เลือก (Shared Session)
-            const sessionDocRef = doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'workspace_state', 'shared_calculator');
-            onSnapshot(sessionDocRef, (docSnap) => {
-                if (docSnap.exists()) {
-                    const data = docSnap.data();
-                    // ป้องกันการเขียนทับขณะที่ผู้ใช้กำลังพิมพ์อยู่
-                    if (data.updatedBy === currentUser.uid) return;
-                    isApplyingRemoteUpdate = true;
-                    if (Array.isArray(data.items)) {
-                        items = data.items;
+            roomNode.get('carriers_state').on((data) => {
+                if (!data || !data.payload || data.sender === clientSessionId) return;
+                if (data.ts && data.ts <= lastCarriersTs) return;
+                try {
+                    const parsed = JSON.parse(data.payload);
+                    if (Array.isArray(parsed)) {
+                        lastCarriersTs = data.ts || Date.now();
+                        isApplyingRemoteUpdate = true;
+                        carriers = parsed;
+                        saveToLocalStorage();
+                        refreshAllUI();
+                        isApplyingRemoteUpdate = false;
                     }
-                    if (Array.isArray(data.selectedRateCardIds)) {
-                        selectedRateCardIds = new Set(data.selectedRateCardIds);
+                } catch (e) {}
+            });
+
+            roomNode.get('skus_state').on((data) => {
+                if (!data || !data.payload || data.sender === clientSessionId) return;
+                if (data.ts && data.ts <= lastSkusTs) return;
+                try {
+                    const parsed = JSON.parse(data.payload);
+                    if (Array.isArray(parsed)) {
+                        lastSkusTs = data.ts || Date.now();
+                        isApplyingRemoteUpdate = true;
+                        savedSkus = parsed;
+                        saveToLocalStorage();
+                        renderSkuMasterTable();
+                        isApplyingRemoteUpdate = false;
                     }
-                    saveToLocalStorage();
-                    renderItems();
-                    renderSelectableRateCards();
-                    calculateAll();
-                    isApplyingRemoteUpdate = false;
-                } else {
-                    syncSharedCalculatorToCloud();
-                }
-            }, (err) => console.error("Session sync error:", err));
+                } catch (e) {}
+            });
+
+            roomNode.get('calculator_state').on((data) => {
+                if (!data || !data.payload || data.sender === clientSessionId) return;
+                if (data.ts && data.ts <= lastCalcTs) return;
+                try {
+                    const parsed = JSON.parse(data.payload);
+                    if (parsed) {
+                        lastCalcTs = data.ts || Date.now();
+                        isApplyingRemoteUpdate = true;
+                        if (Array.isArray(parsed.items)) items = parsed.items;
+                        if (Array.isArray(parsed.selectedRateCardIds)) {
+                            selectedRateCardIds = new Set(parsed.selectedRateCardIds);
+                        }
+                        saveToLocalStorage();
+                        renderItems();
+                        renderSelectableRateCards();
+                        calculateAll();
+                        isApplyingRemoteUpdate = false;
+                    }
+                } catch (e) {}
+            });
         }
 
-        async function syncCarrierToCloud(carrierObj) {
+        function broadcastCarriersState() {
             saveToLocalStorage();
-            if (db && currentUser && !isApplyingRemoteUpdate) {
-                try {
-                    const payload = { ...carrierObj, updatedAt: Date.now(), updatedBy: currentUser.uid };
-                    await setDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'carriers', carrierObj.id), payload);
-                } catch (e) { console.error(e); }
-            }
+            if (!roomNode || isApplyingRemoteUpdate) return;
+            const now = Date.now();
+            lastCarriersTs = now;
+            roomNode.get('carriers_state').put({
+                payload: JSON.stringify(carriers),
+                ts: now,
+                sender: clientSessionId
+            });
         }
 
-        async function deleteCarrierFromCloud(carrierId) {
+        function broadcastSkusState() {
             saveToLocalStorage();
-            if (db && currentUser && !isApplyingRemoteUpdate) {
-                try {
-                    await deleteDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'carriers', carrierId));
-                } catch (e) { console.error(e); }
-            }
-        }
-
-        async function syncSkuToCloud(skuObj) {
-            saveToLocalStorage();
-            if (db && currentUser && !isApplyingRemoteUpdate) {
-                try {
-                    const payload = { ...skuObj, updatedAt: Date.now(), updatedBy: currentUser.uid };
-                    await setDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'skus', skuObj.id), payload);
-                } catch (e) { console.error(e); }
-            }
-        }
-
-        async function deleteSkuFromCloud(skuId) {
-            saveToLocalStorage();
-            if (db && currentUser && !isApplyingRemoteUpdate) {
-                try {
-                    await deleteDoc(doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'skus', skuId));
-                } catch (e) { console.error(e); }
-            }
+            if (!roomNode || isApplyingRemoteUpdate) return;
+            const now = Date.now();
+            lastSkusTs = now;
+            roomNode.get('skus_state').put({
+                payload: JSON.stringify(savedSkus),
+                ts: now,
+                sender: clientSessionId
+            });
         }
 
         function scheduleSyncSharedCalculator() {
             saveToLocalStorage();
-            if (!db || !currentUser || isApplyingRemoteUpdate) return;
+            if (!roomNode || isApplyingRemoteUpdate) return;
             clearTimeout(syncItemsTimer);
             syncItemsTimer = setTimeout(() => {
-                syncSharedCalculatorToCloud();
-            }, 400);
-        }
-
-        async function syncSharedCalculatorToCloud() {
-            if (!db || !currentUser || isApplyingRemoteUpdate) return;
-            try {
-                const sessionDocRef = doc(db, 'artifacts', activeWorkspaceId, 'public', 'data', 'workspace_state', 'shared_calculator');
-                await setDoc(sessionDocRef, {
-                    items: items,
-                    selectedRateCardIds: Array.from(selectedRateCardIds),
-                    updatedAt: Date.now(),
-                    updatedBy: currentUser.uid
+                const now = Date.now();
+                lastCalcTs = now;
+                roomNode.get('calculator_state').put({
+                    payload: JSON.stringify({
+                        items: items,
+                        selectedRateCardIds: Array.from(selectedRateCardIds)
+                    }),
+                    ts: now,
+                    sender: clientSessionId
                 });
-            } catch (e) { console.error(e); }
+            }, 300);
         }
 
         // ==========================================
-        // MAGIC TEAM SHARE LINK & CLOUD MODAL
+        // MAGIC TEAM SHARE LINK & WORKSPACE MODAL
         // ==========================================
         function buildShareableTeamUrl() {
-            const baseUrl = window.location.origin + window.location.pathname;
-            const url = new URL(baseUrl);
-            url.searchParams.set('ws', activeWorkspaceId);
-
-            const savedCfg = localStorage.getItem('fp_custom_firebase_config');
-            if (savedCfg && !HARDCODED_GITHUB_FIREBASE_CONFIG) {
-                const encodedCfg = btoa(unescape(encodeURIComponent(savedCfg)));
-                url.searchParams.set('cfg', encodedCfg);
+            const url = new URL(window.location.href);
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('ws')) {
+                url.searchParams.set('ws', activeWorkspaceId);
             }
             return url.toString();
         }
@@ -1305,53 +1247,25 @@
             document.execCommand('copy');
             document.body.removeChild(tempInput);
 
-            if (db && currentUser) {
-                showToast("🔗 คัดลอกลิงก์ห้องทำงานทีมแล้ว! ส่งให้ทีมเปิดใช้งานร่วมกันได้ทันที");
-            } else {
-                showToast("📋 คัดลอกลิงก์แล้ว (อย่าลืมตั้งค่าฐานข้อมูลกลางเพื่อให้ทีมซิงก์ข้อมูลกันได้)", "info");
-            }
+            showToast("🔗 คัดลอกลิงก์แล้ว! ส่งให้ทีมเปิดใช้งานร่วมกันได้ทันทีโดยไม่ต้องตั้งค่าใดๆ");
         };
 
         window.openCloudConfigModal = function() {
             document.getElementById('customWorkspaceId').value = activeWorkspaceId;
-            document.getElementById('customFirebaseConfigInput').value = localStorage.getItem('fp_custom_firebase_config') || '';
             document.getElementById('shareableTeamUrlInput').value = buildShareableTeamUrl();
             document.getElementById('cloudConfigModal').classList.remove('hidden');
-            lucide.createIcons();
+            if (window.lucide) lucide.createIcons();
         };
 
-        window.saveCustomFirebaseConfig = function() {
-            const wsId = document.getElementById('customWorkspaceId').value.trim() || 'freightpro-team-main';
-            const rawText = document.getElementById('customFirebaseConfigInput').value.trim();
-
-            if (!rawText) {
-                showToast("⚠️ กรุณาวางโค้ด Firebase Config (JSON) ก่อนบันทึก", "error");
+        window.switchTeamWorkspace = function() {
+            const wsId = document.getElementById('customWorkspaceId').value.trim();
+            if (!wsId) {
+                showToast("⚠️ กรุณาระบุชื่อห้องทำงาน", "error");
                 return;
             }
-
-            try {
-                const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-                const cleanJsonStr = jsonMatch ? jsonMatch[0] : rawText;
-                const parsed = JSON.parse(cleanJsonStr);
-
-                if (!parsed.apiKey || !parsed.projectId) {
-                    throw new Error("รูปแบบ Config ไม่ถูกต้อง (ไม่พบ apiKey หรือ projectId)");
-                }
-
-                localStorage.setItem('fp_workspace_id', wsId);
-                localStorage.setItem('fp_custom_firebase_config', JSON.stringify(parsed));
-                showToast("✅ บันทึกการตั้งค่า Cloud สำเร็จ กำลังเชื่อมต่อฐานข้อมูลทีม...");
-                setTimeout(() => location.reload(), 900);
-            } catch (err) {
-                showToast("❌ รูปแบบ JSON ไม่ถูกต้อง: " + err.message, "error");
-            }
-        };
-
-        window.clearCustomFirebaseConfig = function() {
-            localStorage.removeItem('fp_custom_firebase_config');
-            localStorage.removeItem('fp_workspace_id');
-            showToast("🔄 ล้างการตั้งค่า Cloud แล้ว กำลังสลับกลับเป็นโหมด Local...", "info");
-            setTimeout(() => location.reload(), 900);
+            const url = new URL(window.location.href);
+            url.searchParams.set('ws', wsId);
+            window.location.href = url.toString();
         };
 
         window.exportAllDataJson = function() {
@@ -1383,11 +1297,11 @@
                     const imported = JSON.parse(e.target.result);
                     if (Array.isArray(imported.carriers)) {
                         carriers = imported.carriers;
-                        carriers.forEach(c => syncCarrierToCloud(c));
+                        broadcastCarriersState();
                     }
                     if (Array.isArray(imported.savedSkus)) {
                         savedSkus = imported.savedSkus;
-                        savedSkus.forEach(s => syncSkuToCloud(s));
+                        broadcastSkusState();
                     }
                     if (Array.isArray(imported.items)) {
                         items = imported.items;
@@ -1396,7 +1310,7 @@
                     saveToLocalStorage();
                     refreshAllUI();
                     closeModal('cloudConfigModal');
-                    showToast("✅ นำเข้าข้อมูลบริษัทขนส่งและคลัง SKU สำเร็จเรียบร้อย!");
+                    showToast("✅ นำเข้าและซิงก์ข้อมูลให้ทีมเรียบร้อยแล้ว!");
                 } catch (err) {
                     showToast("❌ ไฟล์ไม่ถูกต้อง ไม่สามารถนำเข้าข้อมูลได้", "error");
                 }
@@ -1420,8 +1334,8 @@
         }
 
         window.updateExchangeRatesManual = function() {
-            const cny = parseFloat(document.getElementById('fxCnyToThb').value);
-            const usd = parseFloat(document.getElementById('fxUsdToThb').value);
+            const cny = parseFloat(document.getElementById('fxCnyToThb')?.value);
+            const usd = parseFloat(document.getElementById('fxUsdToThb')?.value);
             if (!isNaN(cny) && cny > 0) exchangeRates.CNY = cny;
             if (!isNaN(usd) && usd > 0) exchangeRates.USD = usd;
             exchangeRates.lastUpdated = `กำหนดเอง (${new Date().toLocaleTimeString('th-TH')})`;
@@ -1458,12 +1372,6 @@
             if (currency === 'CNY') return val * (exchangeRates.CNY || 4.85);
             if (currency === 'USD') return val * (exchangeRates.USD || 34.50);
             return val;
-        }
-
-        function getCurrencySymbol(curr) {
-            if (curr === 'CNY') return '¥';
-            if (curr === 'USD') return '$';
-            return '฿';
         }
 
         // ==========================================
@@ -1590,7 +1498,7 @@
                     </div>
                 `;
             }).join('');
-            lucide.createIcons();
+            if (window.lucide) lucide.createIcons();
         };
 
         window.openCarrierModal = function(carrierId = null) {
@@ -1635,6 +1543,7 @@
 
         function renderOriginCityTags() {
             const container = document.getElementById('originCitiesContainer');
+            if (!container) return;
             if (tempOriginCities.length === 0) {
                 container.innerHTML = `<span class="text-xs text-slate-400">ยังไม่ได้ระบุเมืองต้นทาง...</span>`;
                 return;
@@ -1680,7 +1589,7 @@
                 carriers.push(payload);
             }
 
-            syncCarrierToCloud(payload);
+            broadcastCarriersState();
             closeModal('carrierModal');
             refreshAllUI();
             showToast(`✅ บันทึกและซิงก์ข้อมูลบริษัท "${payload.name}" เรียบร้อยแล้ว`);
@@ -1691,7 +1600,7 @@
             if (idx !== -1) {
                 const name = carriers[idx].name;
                 carriers.splice(idx, 1);
-                deleteCarrierFromCloud(carrierId);
+                broadcastCarriersState();
                 refreshAllUI();
                 showToast(`🗑️ ลบบริษัท "${name}" เรียบร้อยแล้ว`, "info");
             }
@@ -1815,35 +1724,36 @@
             const chinaSelected = document.querySelector('input[name="rcChinaDelivery"]:checked')?.value;
             const thaiSelected = document.getElementById('rcThaiDelivery')?.value;
 
-            document.getElementById('chinaPickupCostBox').classList.toggle('hidden', chinaSelected !== 'Pick-up');
-            document.getElementById('thaiD2dCostBox').classList.toggle('hidden', thaiSelected !== 'door_to_door');
+            document.getElementById('chinaPickupCostBox')?.classList.toggle('hidden', chinaSelected !== 'Pick-up');
+            document.getElementById('thaiD2dCostBox')?.classList.toggle('hidden', thaiSelected !== 'door_to_door');
             if (chinaSelected) {
-                document.getElementById('chinaBothWarning').classList.add('hidden');
+                document.getElementById('chinaBothWarning')?.classList.add('hidden');
             }
         };
 
         window.toggleRateModeUI = function() {
-            const mode = document.querySelector('input[name="rcMode"]:checked').value;
+            const mode = document.querySelector('input[name="rcMode"]:checked')?.value || 'SEA_LAND';
             const isAir = mode === 'AIR';
-            document.getElementById('airDivisorBox').classList.toggle('hidden', !isAir);
-            document.getElementById('flatCbmField').classList.toggle('hidden', isAir);
-            document.getElementById('tieredCbmSection').classList.toggle('hidden', isAir);
+            document.getElementById('airDivisorBox')?.classList.toggle('hidden', !isAir);
+            document.getElementById('flatCbmField')?.classList.toggle('hidden', isAir);
+            document.getElementById('tieredCbmSection')?.classList.toggle('hidden', isAir);
 
-            document.getElementById('lclWebRegRow').classList.toggle('hidden', isAir);
-            document.getElementById('lclImportDutyBox').classList.toggle('hidden', isAir);
-            document.getElementById('airOnlyExtraFields').classList.toggle('hidden', !isAir);
-            document.getElementById('airImportDutyBox').classList.toggle('hidden', !isAir);
+            document.getElementById('lclWebRegRow')?.classList.toggle('hidden', isAir);
+            document.getElementById('lclImportDutyBox')?.classList.toggle('hidden', isAir);
+            document.getElementById('airOnlyExtraFields')?.classList.toggle('hidden', !isAir);
+            document.getElementById('airImportDutyBox')?.classList.toggle('hidden', !isAir);
         };
 
         window.togglePricingTypeUI = function() {
-            const pType = document.querySelector('input[name="rcPricingType"]:checked').value;
+            const pType = document.querySelector('input[name="rcPricingType"]:checked')?.value || 'FLAT';
             const isTiered = pType === 'TIERED';
-            document.getElementById('flatRateInputs').classList.toggle('hidden', isTiered);
-            document.getElementById('tieredRateInputs').classList.toggle('hidden', !isTiered);
+            document.getElementById('flatRateInputs')?.classList.toggle('hidden', isTiered);
+            document.getElementById('tieredRateInputs')?.classList.toggle('hidden', !isTiered);
         };
 
         window.addTierRow = function(type, minVal = 0, rateVal = 0) {
             const container = document.getElementById(type === 'cbm' ? 'cbmTiersContainer' : 'weightTiersContainer');
+            if (!container) return;
             const unitLabel = type === 'cbm' ? 'CBM ขึ้นไป' : 'kg ขึ้นไป';
             const curr = document.getElementById('rcBaseCurrency')?.value || 'THB';
             const rateLabel = type === 'cbm' ? `${curr} / CBM` : `${curr} / kg`;
@@ -1956,7 +1866,7 @@
                 selectedRateCardIds.add(rcId);
             }
 
-            syncCarrierToCloud(carrier);
+            broadcastCarriersState();
             scheduleSyncSharedCalculator();
             closeModal('rateCardModal');
             refreshAllUI();
@@ -1968,7 +1878,7 @@
             if (!carrier) return;
             carrier.rateCards = (carrier.rateCards || []).filter(r => r.id !== rcId);
             selectedRateCardIds.delete(rcId);
-            syncCarrierToCloud(carrier);
+            broadcastCarriersState();
             scheduleSyncSharedCalculator();
             refreshAllUI();
             showToast("🗑️ ลบ Rate Card เรียบร้อยแล้ว", "info");
@@ -2137,13 +2047,13 @@
             items[index][field] = field === 'name' ? value : (isNaN(value) ? 0 : value);
             scheduleSyncSharedCalculator();
             calculateAll();
-            const rows = document.getElementById('itemTableBody').rows;
-            if (rows[index]) {
+            const tbody = document.getElementById('itemTableBody');
+            if (tbody && tbody.rows[index]) {
                 const item = items[index];
                 const cbm = ((item.w * item.l * item.h) / 1000000) * item.qty;
                 const totalW = item.weight * item.qty;
-                rows[index].cells[6].innerText = cbm.toFixed(4);
-                rows[index].cells[7].innerText = totalW.toFixed(2);
+                tbody.rows[index].cells[6].innerText = cbm.toFixed(4);
+                tbody.rows[index].cells[7].innerText = totalW.toFixed(2);
             }
         };
 
@@ -2204,7 +2114,7 @@
                 savedSkus.unshift(skuObj);
             }
 
-            syncSkuToCloud(skuObj);
+            broadcastSkusState();
             renderSkuMasterTable();
             closeModal('skuFormModal');
             showToast(`✅ บันทึกและซิงก์ข้อมูล SKU "${skuObj.name}" เรียบร้อยแล้ว`);
@@ -2222,7 +2132,7 @@
                 weight: item.weight || 0
             };
             savedSkus.unshift(skuObj);
-            syncSkuToCloud(skuObj);
+            broadcastSkusState();
             renderSkuMasterTable();
             showToast(`💾 บันทึกและซิงก์ "${skuObj.name}" เข้าคลัง SKU เรียบร้อยแล้ว`);
         };
@@ -2239,8 +2149,8 @@
                     weight: item.weight || 0
                 };
                 savedSkus.unshift(skuObj);
-                syncSkuToCloud(skuObj);
             });
+            broadcastSkusState();
             renderSkuMasterTable();
             showToast(`✅ บันทึกและซิงก์สินค้าทั้งหมด ${items.length} รายการลงคลัง SKU แล้ว`);
         };
@@ -2274,6 +2184,7 @@
 
         window.openSkuModal = function() {
             const list = document.getElementById('skuQuickPickList');
+            if (!list) return;
             if (savedSkus.length === 0) {
                 list.innerHTML = `<div class="text-center py-6 text-slate-400 text-sm">ยังไม่มี SKU ที่บันทึกไว้ในคลัง</div>`;
             } else {
@@ -2304,7 +2215,7 @@
 
         window.deleteSku = function(skuId) {
             savedSkus = savedSkus.filter(x => x.id !== skuId);
-            deleteSkuFromCloud(skuId);
+            broadcastSkusState();
             renderSkuMasterTable();
             showToast("🗑️ ลบข้อมูล SKU ออกจากคลังแล้ว", "info");
         };
@@ -2336,9 +2247,12 @@
                 sumQty += item.qty;
             });
 
-            document.getElementById('totalQty').innerText = sumQty.toLocaleString();
-            document.getElementById('totalCBM').innerText = sumCBM.toFixed(4);
-            document.getElementById('totalWeight').innerText = sumActualWeight.toFixed(2);
+            const totalQtyEl = document.getElementById('totalQty');
+            const totalCbmEl = document.getElementById('totalCBM');
+            const totalWeightEl = document.getElementById('totalWeight');
+            if (totalQtyEl) totalQtyEl.innerText = sumQty.toLocaleString();
+            if (totalCbmEl) totalCbmEl.innerText = sumCBM.toFixed(4);
+            if (totalWeightEl) totalWeightEl.innerText = sumActualWeight.toFixed(2);
 
             const container = document.getElementById('comparisonCards');
             if (!container) return;
